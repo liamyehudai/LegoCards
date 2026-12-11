@@ -1,5 +1,7 @@
 # LegoCards
 
+**[Open the simulator (GitHub Pages)](https://liamyehudai.github.io/LegoCards/)** · **[Source on GitHub](https://github.com/liamyehudai/LegoCards)**
+
 A small toolkit for designing **slotted cross-lap cards** that interlock into a
 stack, plus the laser-cut files needed to make them. You choose a grid of cards,
 a slot pitch and a material thickness; the simulator checks that the cards can
