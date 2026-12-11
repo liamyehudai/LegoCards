@@ -1,0 +1,1976 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Slot Card Builder</title>
+<style>
+  :root {
+    --bg: #e7ebf0; --panel: #ffffff; --ink: #17202b; --muted: #677382; --line: #e3e7ed; --soft: #f4f6f9;
+    --accent: #ff7a00; --ok: #138a45; --warn: #b87400; --bad: #cf3328; --info: #2f63c4;
+    --x: #d13f35; --y: #1f8f45; --z: #2c64cf;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
+    font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif; }
+  #app { display: grid; grid-template-columns: minmax(0, 1fr) 348px; height: 100vh; }
+  #viewport { position: relative; overflow: hidden; min-height: 0; touch-action: none; }
+  #viewport canvas { display: block; outline: none; }
+  #panel { background: var(--panel); border-left: 1px solid var(--line); overflow-y: auto; min-height: 0; }
+  @media (max-width: 860px) {
+    #app { grid-template-columns: 1fr; grid-template-rows: 60vh auto; height: auto; }
+    #viewport { height: 60vh; }
+    #panel { border-left: 0; border-top: 1px solid var(--line); }
+  }
+
+  .brand { display: flex; gap: 10px; align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+  .brand svg { flex: none; }
+  .brand h1 { font-size: 15px; margin: 0; letter-spacing: -0.01em; }
+  .brand p { margin: 0; color: var(--muted); font-size: 12px; }
+  section { padding: 14px 16px 16px; border-bottom: 1px solid var(--line); }
+  h2 { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; font-weight: 650; display: flex; justify-content: space-between; align-items: baseline; }
+  .muted { color: var(--muted); }
+  .small { font-size: 12px; }
+  kbd { font: 10.5px/1 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 2px 4px; border: 1px solid #cfd6de; border-bottom-width: 2px; border-radius: 4px; background: #fff; color: #4b5563; }
+  button kbd { margin-left: 4px; opacity: .8; }
+
+  button, select { font: inherit; color: var(--ink); }
+  button { border: 1px solid #d2d8e0; background: var(--soft); border-radius: 8px; padding: 6px 10px; cursor: pointer; white-space: nowrap; }
+  button:hover { background: #eaeef3; }
+  button:active { transform: translateY(1px); }
+  button:disabled { opacity: .4; cursor: default; transform: none; }
+  button.primary { background: var(--ink); border-color: var(--ink); color: #fff; }
+  button.primary:hover { background: #2b3746; }
+  button.primary kbd { background: transparent; color: #cfd6de; border-color: #5b6878; }
+  button.danger { color: var(--bad); }
+  select { border: 1px solid #d2d8e0; background: #fff; border-radius: 8px; padding: 6px 8px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .row + .row { margin-top: 8px; }
+  .grow { flex: 1; }
+
+  .swatches { display: flex; gap: 12px; margin-bottom: 12px; }
+  .swatch { width: 32px; height: 32px; border-radius: 50%; padding: 0; border: 2px solid rgba(0,0,0,.12); position: relative; }
+  .swatch.clear { background: linear-gradient(135deg, #f7fcff 0%, #cfe8f4 45%, #f7fcff 55%, #d9eef8 100%); }
+  .swatch.on { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--ink); }
+  .swatch span { position: absolute; inset: auto 0 -16px 0; font-size: 9.5px; color: var(--muted); text-align: center; }
+
+  .ctl { display: grid; grid-template-columns: 22px repeat(4, 1fr); gap: 5px; align-items: center; margin: 10px 0; }
+  .ctl .hd { font-size: 10.5px; color: var(--muted); text-align: center; text-transform: uppercase; letter-spacing: .05em; }
+  .ctl .ax { font-weight: 700; text-align: center; }
+  .ctl button { padding: 5px 0; font-variant-numeric: tabular-nums; }
+  .ax-x { color: var(--x); } .ax-y { color: var(--y); } .ax-z { color: var(--z); }
+  button.ax-x { background: #fbefee; border-color: #efcdca; }
+  button.ax-y { background: #ecf7f0; border-color: #c6e5d0; }
+  button.ax-z { background: #edf2fc; border-color: #c9d7f2; }
+  .selhead { display: grid; grid-template-columns: 12px 1fr; gap: 0 8px; align-items: center; margin-bottom: 6px; }
+  .selhead #selDesc { grid-column: 2; font-size: 12px; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; border: 1px solid rgba(0,0,0,.2); flex: none; }
+  .readout { font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--soft); border-radius: 8px; padding: 6px 9px; }
+  .readout sup { color: var(--muted); }
+  .selstate { margin-top: 8px; display: grid; gap: 3px; font-size: 12px; }
+  .ok { color: var(--ok); } .warn { color: var(--warn); } .bad { color: var(--bad); } .info { color: var(--info); }
+
+  .seg { display: inline-flex; border: 1px solid #d2d8e0; border-radius: 8px; overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; background: #fff; padding: 6px 12px; }
+  .seg button + button { border-left: 1px solid #d2d8e0; }
+  .seg button.on { background: var(--ink); color: #fff; }
+
+  .param { margin-bottom: 14px; }
+  .phead { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .phead label { font-weight: 600; }
+  .pval { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 12px; }
+  .pval input { width: 70px; font: inherit; color: var(--ink); text-align: right; border: 1px solid #d2d8e0; border-radius: 6px; padding: 3px 6px; }
+  .param input[type=range] { width: 100%; margin: 6px 0 4px; accent-color: var(--ink); }
+  .chips { display: flex; gap: 4px; flex-wrap: wrap; }
+  .chips button { padding: 2px 7px; font-size: 11.5px; border-radius: 999px; background: #fff; }
+  .chips button.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .pnote { color: var(--muted); font-size: 11.5px; margin-top: 4px; }
+  .check { display: flex; gap: 8px; align-items: flex-start; margin-top: 8px; cursor: pointer; }
+  .check input { margin-top: 2px; }
+
+  .prof { width: 100%; height: 120px; display: block; background: repeating-linear-gradient(0deg, transparent 0 11px, #eef2f6 11px 12px), repeating-linear-gradient(90deg, transparent 0 11px, #eef2f6 11px 12px); border-radius: 8px; }
+  .prof rect { fill: #cfe6f2; }
+  .prof polygon { fill: none; stroke: #2a6a8c; stroke-width: 1.4; vector-effect: non-scaling-stroke; }
+  .prof .foot { fill: none; stroke: #8a96a3; stroke-width: 1; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
+  .prof .web { fill: none; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
+  .profcap { display: flex; justify-content: space-between; color: var(--muted); font-size: 11.5px; margin: 4px 0 10px; }
+  table.metrics { width: 100%; border-collapse: collapse; font-size: 12px; }
+  table.metrics td { padding: 3px 0; border-bottom: 1px dashed var(--line); vertical-align: top; }
+  table.metrics td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+  ul.issues { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
+  ul.issues li { display: grid; grid-template-columns: 16px 1fr; gap: 6px; font-size: 12px; }
+  .tests { margin-top: 10px; font-size: 12px; }
+  .tests .sum { font-weight: 600; margin-bottom: 6px; }
+  .tests ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .tests li { display: grid; grid-template-columns: 16px 1fr; gap: 6px; }
+  .tests li div span { display: block; color: var(--muted); font-size: 11.5px; }
+
+  .laygrid { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; font-size: 12px; margin-top: 4px; }
+  .laygrid label { color: var(--muted); }
+  .laygrid select { width: 100%; font-size: 12px; padding: 4px 6px; }
+  .pair { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; color: var(--muted); }
+  .pair input { width: 58px; font: inherit; color: var(--ink); border: 1px solid #d2d8e0; border-radius: 6px; padding: 3px 5px; text-align: right; }
+  #layPreview svg { width: 100%; display: block; margin-top: 10px; border-radius: 8px; background: #eef1f5; }
+  #layStats { margin-top: 6px; line-height: 1.5; }
+  h3.sub { font-size: 12px; margin: 16px 0 6px; }
+  #basePreview svg { width: 100%; display: block; margin-top: 10px; border-radius: 8px; background: #eef1f5; }
+  #basePreview .plate { fill: #d9dee6; stroke: #6b7684; stroke-width: 0.5; }
+  #basePreview .groove { fill: #9aa6b3; }
+  #basePreview .sect { fill: #c4ccd6; stroke: #4a5563; stroke-width: 0.4; }
+  #basePreview text { font-size: 5px; fill: #6b7684; }
+  table.best td, table.best th { padding: 4px 4px; font-size: 12px; text-align: right; border-bottom: 1px dashed var(--line); }
+  table.best th { color: var(--muted); font-weight: 600; font-size: 11px; }
+  table.best td:first-child, table.best th:first-child { text-align: left; }
+  table.best tr.cur td { background: #fff6e8; }
+  table.best button { padding: 2px 8px; font-size: 11.5px; }
+  .symkinds { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-top: 10px; }
+  .symkinds button { display: grid; justify-items: center; gap: 2px; padding: 6px 0 4px; background: #fff; border-color: #d2d8e0; }
+  .symkinds button svg { width: 26px; height: 26px; display: block; }
+  .symkinds button span { font-size: 10px; color: var(--muted); }
+  .symkinds button.on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); background: #f3f6fa; }
+  .symkinds button:not(.on) svg { opacity: .28; }
+  #symSection.off .symkinds, #symSection.off .row, #symSection.off .param, #symSection.off .check + .check { opacity: .45; pointer-events: none; }
+  .prof .hole { fill: #f9fcfe; stroke: #1f4fd1; stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+  #layPreview .holes path { fill: #f9fcfe; stroke: #1f4fd1; stroke-width: 0.4; }
+  #layPreview .backs path { fill: none; stroke: #1f4fd1; stroke-width: 0.3; }
+  #layPreview .backs path.score { stroke: #1d2430; stroke-width: 0.12; }
+  details summary { cursor: pointer; font-weight: 600; }
+  .keys { display: grid; grid-template-columns: auto 1fr; gap: 5px 10px; margin-top: 10px; font-size: 12px; align-items: center; }
+
+  /* viewport overlays */
+  .toolbar { position: absolute; top: 12px; left: 12px; display: flex; gap: 6px; }
+  .toolbar button { background: rgba(255,255,255,.92); backdrop-filter: blur(6px); }
+  #status { position: absolute; left: 12px; bottom: 12px; display: flex; gap: 6px; flex-wrap: wrap; max-width: calc(50% - 18px); }
+  .chip { background: rgba(255,255,255,.94); border: 1px solid #d8dee6; border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 550; display: flex; gap: 6px; align-items: center; }
+  .chip i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .chip.clickable { cursor: pointer; }
+  #hint { position: absolute; right: 12px; bottom: 12px; max-width: calc(50% - 18px); color: #6a7684; font-size: 11.5px; text-align: right; pointer-events: none; text-shadow: 0 1px 0 rgba(255,255,255,.7); }
+  #toast { position: absolute; top: 14px; left: 50%; transform: translate(-50%, -8px); background: var(--ink); color: #fff; padding: 7px 14px; border-radius: 999px; font-size: 12.5px; opacity: 0; transition: opacity .18s, transform .18s; pointer-events: none; max-width: 80%; text-align: center; }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+  #toast.bad { background: var(--bad); }
+  #boot { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); }
+  @media (max-width: 860px) { #hint { display: none; } }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script src="cardcore.js"></script>
+<script src="cardtests.js"></script>
+</head>
+<body>
+<div id="app">
+  <main id="viewport">
+    <div id="boot">Loading the 3D engine…</div>
+    <div class="toolbar">
+      <button id="btnUndo" title="Undo (⌘Z / Ctrl+Z)">↶ Undo</button>
+      <button id="btnRedo" title="Redo (⇧⌘Z / Ctrl+Y)">↷ Redo</button>
+      <button id="btnFrame" title="Fit the build in view (F)">⤢ Frame</button>
+    </div>
+    <div id="toast"></div>
+    <div id="status"></div>
+    <div id="hint">Drag: orbit · Right-drag: pan · Scroll: zoom · Click a card to select<br>Arrows: click = one step, drag = slide (⇧ = whole slots)<br>Arcs: click an arrowhead or drag to turn 90° · Dot: drag freely (⇧ = up/down)</div>
+  </main>
+
+  <aside id="panel">
+    <div class="brand">
+      <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect x="3" y="9" width="28" height="18" rx="2" fill="#17202b"/><g fill="#fff"><rect x="9" y="9" width="2.4" height="5"/><rect x="15.8" y="9" width="2.4" height="5"/><rect x="22.6" y="9" width="2.4" height="5"/><rect x="9" y="22" width="2.4" height="5"/><rect x="15.8" y="22" width="2.4" height="5"/><rect x="22.6" y="22" width="2.4" height="5"/></g></svg>
+      <div><h1>Slot Card Builder</h1><p>Cross-lap card stacking simulator</p></div>
+    </div>
+
+    <section>
+      <h2>Cards</h2>
+      <div class="swatches" id="swatches"></div>
+      <div class="row" style="margin-top:18px">
+        <button id="btnAdd" class="primary">+ Add card<kbd>N</kbd></button>
+        <select id="exampleSel" style="flex:1 1 0;min-width:0" aria-label="Load an example build">
+          <option value="">Load example…</option>
+          <option value="joint">Two-card joint</option>
+          <option value="cabin">Log-cabin tower</option>
+          <option value="tall">Rainbow tower (12 levels)</option>
+          <option value="shelves">Shelf tower (3-axis)</option>
+          <option value="crate">Egg crate</option>
+          <option value="dense">Dense crate (needs half-step slots)</option>
+          <option value="bridge">Bridge (decks in side slots)</option>
+        </select>
+      </div>
+      <div class="row">
+        <button id="btnSettle" class="grow" title="Drop every card under gravity, bottom-up">Settle all (gravity)</button>
+        <button id="btnClear" class="danger">Clear</button>
+      </div>
+      <p class="pnote" style="margin-top:8px">With a card selected, <b>Add</b> puts a new card above it, turned 90° so <b>Drop</b> seats it straight into its slots.</p>
+    </section>
+
+    <section>
+      <h2>Selected card <span id="selCount" class="muted" style="text-transform:none;letter-spacing:0"></span></h2>
+      <div id="selEmpty" class="muted">Click a card to select it (or press <kbd>Tab</kbd>).</div>
+      <div id="selBody" hidden>
+        <div class="selhead"><span class="dot" id="selDot"></span><b id="selTitle"></b><span id="selDesc" class="muted"></span></div>
+        <div class="readout" id="selPos"></div>
+        <div class="ctl" id="ctl">
+          <span></span><span class="hd" style="grid-column: span 2">Move</span><span class="hd" style="grid-column: span 2">Rotate 90°</span>
+        </div>
+        <div class="row">
+          <button id="btnDrop" class="primary grow">Drop ↓<kbd>G</kbd></button>
+          <button id="btnDup">Duplicate<kbd>D</kbd></button>
+          <button id="btnDel" class="danger" title="Delete (⌫)">Delete</button>
+        </div>
+        <div class="selstate" id="selState"></div>
+        <p class="pnote" style="margin:8px 0 0">Or use the arrows and arcs on the card in the 3D view.</p>
+      </div>
+    </section>
+
+    <section>
+      <h2>Grid step <span id="stepNow" class="muted" style="text-transform:none;letter-spacing:0"></span></h2>
+      <div class="seg" id="stepSeg"></div>
+      <p class="pnote" id="stepNote"></p>
+    </section>
+
+    <section>
+      <h2>Material &amp; card</h2>
+      <div id="params"></div>
+      <label class="check"><input type="checkbox" id="halfSlots"> <span>Slots every half step<br><span class="muted small">Adds a slot on every cell line between the existing ones (16 per card instead of 10), so a crossing card seats at every half-slot position. Corners and seats don’t change; tabs between slots get narrower.</span></span></label>
+      <label class="check"><input type="checkbox" id="edgeInset"> <span>Trim edges by half the sheet (t/2)<br><span class="muted small">Each cut edge stops t/2 inside its grid line, so an edge that lands on another card’s centre meets its face instead of cutting into it. Needed for shelves, corners and cards standing on flat cards. Seats don’t move.</span></span></label>
+      <label class="check"><input type="checkbox" id="roundCorners"> <span>Round the corners like a playing card<br><span class="muted small">Cuts the four outer corners as arcs. Only the corner tips change, so slots and seats stay where they are.</span></span></label>
+      <div class="param" id="cornerRadiusRow" style="margin:6px 0 0 24px">
+        <div class="phead"><label for="cornerRadius">Corner radius</label><span class="pval" id="cornerRadiusVal"></span></div>
+        <input type="range" id="cornerRadius" min="0.5" max="10" step="0.25">
+      </div>
+      <label class="check"><input type="checkbox" id="autoSettle"> <span>Re-seat cards when the slot depth or card height changes<br><span class="muted small">Cards sink or lift to their new seats, as real cards would.</span></span></label>
+      <div class="row" style="margin-top:10px">
+        <button id="btnRecommended" class="grow">Recommended</button>
+        <button id="btnOriginal" class="grow">Your SVG's proportions</button>
+      </div>
+    </section>
+
+    <section id="symSection">
+      <h2>Card symbols</h2>
+      <label class="check" style="margin-top:0"><input type="checkbox" id="symOn"> <span>Cut a playing-card symbol out of each card</span></label>
+      <div class="symkinds" id="symKinds"></div>
+      <label class="check"><input type="checkbox" id="symVertical"> <span>Turn symbols upright for a portrait (vertical) card<br><span class="muted small">Like a playing card: read with the card's long edge standing up. Off: upright with the card lying landscape.</span></span></label>
+      <div class="row" style="margin-top:10px">
+        <div class="seg" id="symMode"><button data-v="random">Random</button><button data-v="even">Even mix</button></div>
+        <button id="symShuffle" title="Deal the symbols again">Shuffle</button>
+      </div>
+      <div class="param" style="margin:12px 0 0">
+        <div class="phead"><label for="symSize">Symbol size</label><span class="pval" id="symSizeVal"></span></div>
+        <input type="range" id="symSize" min="0.2" max="1" step="0.05">
+      </div>
+      <p class="pnote" id="symNote"></p>
+    </section>
+
+    <section>
+      <h2>Design check</h2>
+      <div id="profile"></div>
+      <table class="metrics" id="metrics"></table>
+      <ul class="issues" id="issues"></ul>
+      <div class="row" style="margin-top:12px"><button id="btnTest" class="primary grow">Run joint tests on this design</button></div>
+      <div class="tests" id="testOut"></div>
+    </section>
+
+    <section>
+      <h2>Laser cutting</h2>
+      <div class="laygrid">
+        <label for="laySetup">Machine</label>
+        <select id="laySetup"><option value="gf">Glowforge · 19.5 × 11 in print area</option><option value="custom">Custom print area</option></select>
+        <label>Print area</label><span class="pair"><input type="number" id="layBedW" step="0.1" min="1"> × <input type="number" id="layBedH" step="0.1" min="1"> in</span>
+        <label>Sheet</label><span class="pair"><input type="number" id="laySheetW" step="0.25" min="1"> × <input type="number" id="laySheetH" step="0.25" min="1"> in</span>
+        <label>Margins</label><span class="pair"><input type="number" id="laySheetM" step="0.025" min="0"> sheet · <input type="number" id="layBedM" step="0.025" min="0"> print, in</span>
+      </div>
+      <div class="seg" id="layMode" style="margin-top:10px"><button data-v="separate">Separate cuts</button><button data-v="shared">Shared cut lines</button></div>
+      <p class="pnote" id="layModeNote"></p>
+      <div class="laygrid">
+        <label for="layGap">Gap between cards</label><span class="pair"><input type="number" id="layGap" step="0.5" min="0"> mm</span>
+        <label for="kerf">Kerf compensation</label><span class="pair"><input type="number" id="kerf" min="0" max="0.5" step="0.01"> mm</span>
+        <label for="layCount">Cards</label><span class="pair"><input type="number" id="layCount" min="0" step="1" placeholder="fill"> <span class="muted">blank = fill the sheet</span></span>
+        <label for="layBacks">Card backs</label><span class="pair"><input type="number" id="layBacks" min="0" step="1" placeholder="0"> <span class="muted" id="layBacksNote"></span></span>
+        <label>Back art</label><span class="pair"><span id="artName" class="muted"></span> <button id="btnArt" type="button">Load SVG…</button><input type="file" id="artIn" accept=".svg,image/svg+xml" hidden></span>
+      </div>
+      <label class="check" style="margin-top:8px"><input type="checkbox" id="artFill"> <span>Stretch the art to fill the card<br><span class="muted small">Same border on all four sides. Only the middle half is stretched, so the corners keep their shape; cut-outs and the centre emblem are never stretched.</span></span></label>
+      <div class="param" style="margin:8px 0 0">
+        <div class="phead"><label for="artCentre">Centre emblem</label><span class="pval" id="artCentreVal"></span></div>
+        <input type="range" id="artCentre" min="0.5" max="3" step="0.05">
+      </div>
+      <p class="pnote" id="artNote">Card backs carry the art instead of a symbol: its black lines are scored (black in the file), blue lines cut out (blue, with the symbols), and red and other colours are ignored. The art is scaled to fit inside the slots.</p>
+      <p class="pnote">Kerf: a Glowforge removes about 0.2 mm (0.008″) cutting ⅛″ acrylic. Cut a short test comb to check the slot fit before a full sheet.</p>
+      <div id="layPreview"></div>
+      <div id="layStats" class="small"></div>
+      <div class="row" style="margin-top:10px"><button id="btnSheet" class="primary grow">Download sheet cut file (.svg)</button></div>
+      <h3 class="sub">Card sizes that fill this sheet best</h3>
+      <table class="metrics best" id="layBest"></table>
+      <p class="pnote">Each row is the biggest card (largest pitch) that still fits that many per sheet, using your current design settings. Use sets the pitch.</p>
+      <div class="row" style="margin-top:10px">
+        <button id="btnSVG" class="grow">One card (.svg)</button>
+        <button id="btnSave" class="grow">Save build</button>
+        <button id="btnOpen" class="grow">Open build…</button>
+        <input type="file" id="fileIn" accept=".json,application/json" hidden>
+      </div>
+    </section>
+
+    <section>
+      <h2>3D-printed base</h2>
+      <p class="pnote" style="margin-top:0">A plate with grooves on every grid line the cards stand on, both ways round, so cards slot in upright and stay on the grid. Bases set side by side continue the grid (with half-step grooves, the seam line between two bases has no groove).</p>
+      <div class="laygrid">
+        <label>Size</label><span class="pair"><input type="number" id="baseCols" min="1" max="40" step="1"> × <input type="number" id="baseRows" min="1" max="40" step="1"> grid cells <span id="baseSizeMm"></span></span>
+        <label for="baseFloor">Under the grooves</label><span class="pair"><input type="number" id="baseFloor" min="0.4" max="30" step="0.2"> mm of solid floor</span>
+        <label for="baseClear">Groove clearance</label><span class="pair"><input type="number" id="baseClear" min="0" max="2" step="0.05"> mm <span id="baseGrooveW"></span></span>
+        <label for="baseHalf">Grooves</label><select id="baseHalf"><option value="-1">Match the cards</option><option value="0">One per cell</option><option value="1">Every half step (for half-step cards)</option></select>
+      </div>
+      <div class="param" style="margin:12px 0 0">
+        <div class="phead"><label for="baseDepth">Groove depth</label><span class="pval" id="baseDepthVal"></span></div>
+        <input type="range" id="baseDepth" min="1" step="1">
+        <div class="pnote">Snaps to the seat grid, so cards standing in the grooves stay on the same grid as everything else.</div>
+      </div>
+      <div id="basePreview"></div>
+      <div id="baseStats" class="small"></div>
+      <div class="row" style="margin-top:10px"><button id="btnBase" class="primary grow">Download base (.stl)</button></div>
+      <p class="pnote">Clearance is added to the sheet thickness for the groove width. 0.2–0.4 mm suits most FDM printers; print a 1 × 1 base first to check the fit.</p>
+    </section>
+
+    <section>
+      <h2>View</h2>
+      <label class="check"><input type="checkbox" id="showJoints"> <span>Show joints <span class="muted small">(green = seated, amber = partly in)</span></span></label>
+      <label class="check"><input type="checkbox" id="showGizmo"> <span>Move / rotate arrows on the selected card <kbd>H</kbd></span></label>
+      <label class="check"><input type="checkbox" id="tinted"> <span>See-through coloured acrylic</span></label>
+    </section>
+
+    <section>
+      <details>
+        <summary>Keyboard shortcuts</summary>
+        <div class="keys">
+          <span><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd></span><span>Move on the ground plane (relative to the view)</span>
+          <span><kbd>E</kbd> / <kbd>Q</kbd></span><span>Move up / down</span>
+          <span><kbd>⇧</kbd> + move</span><span>Move a whole slot</span>
+          <span><kbd>X</kbd><kbd>Y</kbd><kbd>Z</kbd></span><span>Rotate 90° about that axis (<kbd>⇧</kbd> reverses)</span>
+          <span><kbd>G</kbd> / <kbd>Space</kbd></span><span>Drop under gravity</span>
+          <span><kbd>N</kbd> / <kbd>D</kbd></span><span>New card / duplicate</span>
+          <span><kbd>1</kbd>–<kbd>7</kbd></span><span>Colour</span>
+          <span><kbd>Tab</kbd> / <kbd>Esc</kbd></span><span>Next card / deselect</span>
+          <span><kbd>⌫</kbd></span><span>Delete</span>
+          <span><kbd>F</kbd></span><span>Frame the build</span>
+          <span><kbd>H</kbd></span><span>Show / hide the move &amp; rotate arrows</span>
+          <span><kbd>⌘Z</kbd> <kbd>⇧⌘Z</kbd></span><span>Undo / redo</span>
+        </div>
+      </details>
+    </section>
+  </aside>
+</div>
+
+<script>
+  // If the module below never starts (offline, CDN blocked), say so instead of showing a blank canvas.
+  setTimeout(function () {
+    var b = document.getElementById('boot');
+    if (b && !document.body.dataset.ready) b.textContent = 'Couldn’t load three.js from cdn.jsdelivr.net. Check your internet connection and reload.';
+  }, 12000);
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+const Core = window.CardCore, Tests = window.CardTests;
+const $ = s => document.querySelector(s);
+
+// ------------------------------------------------------------------ constants
+const COLORS = [
+  { id: 'clear',   name: 'Clear acrylic', hex: '#e6f6ff' },
+  { id: 'red',     name: 'Red',     hex: '#e0322b' },
+  { id: 'blue',    name: 'Blue',    hex: '#1f5bd6' },
+  { id: 'green',   name: 'Green',   hex: '#1c9e48' },
+  { id: 'yellow',  name: 'Yellow',  hex: '#f6c516' },
+  { id: 'magenta', name: 'Magenta', hex: '#d3168f' },
+  { id: 'cyan',    name: 'Cyan',    hex: '#0ab3d6' },
+];
+const COLOR = Object.fromEntries(COLORS.map(c => [c.id, c]));
+const AXES = ['x', 'y', 'z'];
+const STORE = 'slot-card-builder/v1';
+
+const PARAM_DEFS = [
+  { key: 'thickness', label: 'Sheet thickness', unit: 'mm', min: 0.5, max: 10, step: 0.05,
+    chips: [[2, '2'], [2.5, '2.5'], [3, '3'], [3.175, '⅛″'], [4.5, '4.5'], [6, '6']],
+    note: 'Measure your sheet with calipers. Acrylic is often ±0.2 mm off its nominal thickness.' },
+  { key: 'clearance', label: 'Slot clearance (fit)', unit: 'mm', min: 0, max: 1, step: 0.01,
+    chips: [[0, 'press'], [0.05, 'tight'], [0.1, 'snug'], [0.2, 'easy'], [0.4, 'loose']],
+    note: 'Slot width = sheet + clearance.' },
+  { key: 'pitch', label: 'Slot pitch (1 slot unit)', unit: 'mm', min: 8, max: 60, step: 0.05,
+    chips: [[12.7, '½″'], [15, '15'], [19.05, '¾″'], [20, '20'], [25.4, '1″'], [30, '30']] },
+  { key: 'depthFrac', label: 'Slot depth', unit: 'mm', min: 0.1, max: 0.5, step: 0.005,
+    chips: [[1 / 6, '⅙'], [1 / 5, '⅕'], [1 / 4, '¼ ★'], [1 / 3, '⅓ yours'], [3 / 8, '⅜'], [1 / 2, '½']],
+    note: 'Slot bottom, measured in from the grid line as a fraction of the pitch. ¼ puts every joint on the ½-slot grid.' },
+  { key: 'cols', label: 'Card length', unit: 'slots', min: 1, max: 6, step: 1, int: true },
+  { key: 'rows', label: 'Card height', unit: 'slots', min: 1, max: 6, step: 1, int: true },
+];
+
+// ------------------------------------------------------------------ formatting
+const mm = x => (Math.round(x * 100) / 100).toFixed(2);
+const inch = x => (x / 25.4).toFixed(3);
+const sl = x => { const r = Math.round(x * 1000) / 1000; return String(r === 0 ? 0 : r); };
+const UNI = { '1/2': '½', '1/3': '⅓', '2/3': '⅔', '1/4': '¼', '3/4': '¾', '1/5': '⅕', '1/6': '⅙', '5/6': '⅚', '1/8': '⅛', '3/8': '⅜' };
+function frac(x) {
+  for (let q = 1; q <= 96; q++) {
+    const n = Math.round(x * q);
+    if (Math.abs(n / q - x) < 1e-9) return q === 1 ? String(n) : (UNI[`${n}/${q}`] || `${n}/${q}`);
+  }
+  return x.toFixed(3);
+}
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+// ------------------------------------------------------------------ state
+const state = {
+  params: { ...Core.DEFAULTS }, cards: [], selected: null, color: 'red', stepMode: 'auto',
+  autoSettle: true, showJoints: true, showGizmo: true, tinted: false, kerf: 0.2,
+  layout: { setup: 'gf', bedW: 19.5, bedH: 11, sheetW: 12, sheetH: 12, sheetMargin: 0.125, bedMargin: 0.05, shared: false, gap: 2, count: 0, backs: 0, artFill: true, artCentre: Core.ART_DEFAULTS.centre },
+  base: { cols: Core.BASE_DEFAULTS.cols, rows: Core.BASE_DEFAULTS.rows, floor: Core.BASE_DEFAULTS.floor, depthFrac: Core.BASE_DEFAULTS.depthFrac, clearance: Core.BASE_DEFAULTS.clearance, half: Core.BASE_DEFAULTS.half },
+};
+let G = Core.buildGeometry(state.params);
+let analysis = Core.analyze([], G);
+let floatingSet = new Set();
+
+function validParams(p) {
+  return p && PARAM_DEFS.every(d => Number.isFinite(p[d.key]) && p[d.key] >= d.min - 1e-9 && p[d.key] <= d.max + 1e-9);
+}
+// Builds saved before edge trimming existed load with it on (their seats are unchanged).
+// Builds saved before a setting existed load with its default (symbols on, every kind).
+function normParams(p) {
+  return { ...p, edgeInset: p.edgeInset === undefined ? 1 : (p.edgeInset ? 1 : 0), halfSlots: p.halfSlots ? 1 : 0,
+    roundCorners: p.roundCorners === undefined ? Core.DEFAULTS.roundCorners : (p.roundCorners ? 1 : 0),
+    cornerRadius: Number.isFinite(+p.cornerRadius) && p.cornerRadius !== null ? Math.min(10, Math.max(0.5, +p.cornerRadius)) : Core.DEFAULTS.cornerRadius,
+    symbols: Core.symbolSettings(p) };
+}
+function validCards(cards) {
+  return Array.isArray(cards) && cards.every(c => c && Array.isArray(c.R) && c.R.length === 9 && Array.isArray(c.c) && c.c.length === 3 && Number.isFinite(+c.id));
+}
+function loadStored() {
+  try {
+    const s = JSON.parse(localStorage.getItem(STORE) || 'null');
+    if (!s || !validParams(s.params) || !validCards(s.cards)) return false;
+    for (const k of ['color', 'stepMode', 'autoSettle', 'showJoints', 'showGizmo', 'tinted', 'kerf']) if (k in s) state[k] = s[k];
+    if (s.layout && typeof s.layout === 'object') {
+      for (const k of Object.keys(state.layout)) if (k in s.layout && typeof s.layout[k] === typeof state.layout[k]) state.layout[k] = s.layout[k];
+    }
+    if (s.base && typeof s.base === 'object') {
+      for (const k of Object.keys(state.base)) if (Number.isFinite(s.base[k])) state.base[k] = s.base[k];
+    }
+    state.params = normParams(s.params); state.cards = s.cards;
+    return true;
+  } catch (e) { return false; }
+}
+let saveTimer = null;
+function save() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try {
+      const { params, cards, color, stepMode, autoSettle, showJoints, showGizmo, tinted, kerf, layout, base } = state;
+      localStorage.setItem(STORE, JSON.stringify({ params, cards, color, stepMode, autoSettle, showJoints, showGizmo, tinted, kerf, layout, base }));
+    } catch (e) { /* storage unavailable: the build just isn't remembered */ }
+  }, 250);
+}
+const nextId = () => state.cards.reduce((m, c) => Math.max(m, c.id), 0) + 1;
+const selectedCard = () => state.cards.find(c => c.id === state.selected) || null;
+const currentStep = () => (state.stepMode === 'auto' ? (G.D.grid.exact ? G.D.grid.step : 0.5) : +state.stepMode);
+function replaceCard(card) { state.cards = state.cards.map(c => (c.id === card.id ? card : c)); }
+
+// ------------------------------------------------------------------ undo history
+const hist = { stack: [], index: -1, tag: null, time: 0 };
+function pushHistory(tag) {
+  const snap = JSON.stringify({ params: state.params, cards: state.cards });
+  if (hist.stack[hist.index] === snap) return;
+  const now = performance.now();
+  if (tag && tag === hist.tag && now - hist.time < 700 && hist.index > 0) {
+    hist.stack[hist.index] = snap; // coalesce slider drags into one step
+  } else {
+    hist.stack.splice(hist.index + 1);
+    hist.stack.push(snap);
+    if (hist.stack.length > 300) hist.stack.shift();
+    hist.index = hist.stack.length - 1;
+  }
+  hist.tag = tag; hist.time = now;
+}
+function restore(snap) {
+  const s = JSON.parse(snap);
+  const pitchChanged = s.params.pitch !== state.params.pitch;
+  state.params = s.params; state.cards = s.cards;
+  if (!selectedCard()) state.selected = null;
+  G = Core.buildGeometry(state.params);
+  rebuildCardGeometry();
+  if (pitchChanged) rebuildGrid();
+  renderParams(); renderDesign(); save(); refresh();
+}
+function undo() { if (hist.index > 0) { hist.index--; hist.tag = null; restore(hist.stack[hist.index]); } }
+function redo() { if (hist.index < hist.stack.length - 1) { hist.index++; hist.tag = null; restore(hist.stack[hist.index]); } }
+function commit(tag) { pushHistory(tag); save(); refresh(); }
+
+// ------------------------------------------------------------------ three.js scene
+const viewport = $('#viewport');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+viewport.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xe7ebf0);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture;
+
+const camera = new THREE.PerspectiveCamera(35, 1, 1, 50000);
+camera.up.set(0, 0, 1); // Z is up
+camera.position.set(260, -380, 240);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.12;
+controls.maxPolarAngle = Math.PI * 0.495;
+controls.target.set(30, 30, 30);
+
+const hemi = new THREE.HemisphereLight(0xffffff, 0xa9b3bf, 0.9);
+hemi.position.set(0, 0, 1);
+const sun = new THREE.DirectionalLight(0xffffff, 1.5);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.bias = -0.0004;
+sun.shadow.normalBias = 0.5;
+scene.add(hemi, sun, sun.target);
+
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(40000, 40000), new THREE.ShadowMaterial({ opacity: 0.13 }));
+ground.receiveShadow = true;
+scene.add(ground);
+
+const axesHelper = new THREE.AxesHelper(1);
+axesHelper.position.z = 0.05;
+scene.add(axesHelper);
+
+let gridLines = null;
+function rebuildGrid() {
+  if (gridLines) { scene.remove(gridLines); gridLines.traverse(o => o.geometry && o.geometry.dispose()); }
+  const S = state.params.pitch, N = 18, major = [], minor = [];
+  for (let k = -2 * N; k <= 2 * N; k++) {
+    const v = (k / 2) * S, arr = k % 2 === 0 ? major : minor;
+    arr.push(v, -N * S, 0, v, N * S, 0, -N * S, v, 0, N * S, v, 0);
+  }
+  gridLines = new THREE.Group();
+  for (const [arr, color, opacity] of [[minor, 0x9aa6b3, 0.22], [major, 0x7b8794, 0.42]]) {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
+    gridLines.add(new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color, transparent: true, opacity, depthWrite: false })));
+  }
+  scene.add(gridLines);
+  axesHelper.scale.setScalar(S * 1.25);
+  placeGround();
+}
+// With trimmed edges the ground acts like a flat card on the z = 0 grid plane: its surface is t/2 up.
+function placeGround() {
+  const g = G.D.ground;
+  ground.position.z = g;
+  if (gridLines) gridLines.position.z = g + 0.02;
+  axesHelper.position.z = g + 0.05;
+}
+
+// ---- card meshes
+const cardsGroup = new THREE.Group();
+scene.add(cardsGroup);
+const views = new Map(); // card id -> { group, mesh, edges, symbol }
+const geoms = new Map();  // symbol kind ('' = none) -> { geom, edges }, shared by every card with that symbol
+
+// One mesh shape per symbol, built on first use.
+function geomFor(kind) {
+  const key = kind || '';
+  let g = geoms.get(key);
+  if (g) return g;
+  const t = state.params.thickness;
+  let geom;
+  if (G.D.valid && G.pieces === 1) {
+    const shape = new THREE.Shape(G.centeredPts.map(([x, y]) => new THREE.Vector2(x, y)));
+    const hole = key && G.holes[key];
+    if (hole) for (const o of hole.outlines) shape.holes.push(new THREE.Path(o.map(([x, y]) => new THREE.Vector2(x, y))));
+    geom = new THREE.ExtrudeGeometry(shape, { depth: t, bevelEnabled: false, curveSegments: 1 });
+    geom.translate(0, 0, -t / 2);
+  } else {
+    // Broken design (slots meeting): draw the actual pieces so you can see what falls off.
+    const parts = G.localBoxes.map(b => {
+      const bg = new THREE.BoxGeometry(b[3] - b[0], b[4] - b[1], b[5] - b[2]);
+      bg.translate((b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2);
+      return bg;
+    });
+    geom = mergeGeometries(parts);
+    parts.forEach(x => x.dispose());
+  }
+  g = { geom, edges: new THREE.EdgesGeometry(geom, 25) };
+  geoms.set(key, g);
+  return g;
+}
+// Clicks hit an invisible copy of the card without its symbol hole, so clicking a symbol picks its card.
+const pickMat = new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide });
+function rebuildCardGeometry() {
+  const old = [...geoms.values()];
+  geoms.clear();
+  for (const v of views.values()) { const g = geomFor(v.symbol); v.mesh.geometry = g.geom; v.edges.geometry = g.edges; v.pick.geometry = geomFor('').geom; }
+  old.forEach(g => { g.geom.dispose(); g.edges.dispose(); });
+  placeGround();
+}
+
+const matCache = new Map();
+function cardMaterial(id) {
+  const key = id + (state.tinted ? '/t' : '');
+  let m = matCache.get(key);
+  if (m) return m;
+  if (id === 'clear') {
+    m = new THREE.MeshPhysicalMaterial({ color: COLOR.clear.hex, roughness: 0.05, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.04,
+      transparent: true, opacity: 0.26, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.5 });
+  } else {
+    m = new THREE.MeshPhysicalMaterial({ color: (COLOR[id] || COLOR.red).hex, roughness: 0.3, metalness: 0, clearcoat: 0.8, clearcoatRoughness: 0.12,
+      envMapIntensity: 0.8, transparent: state.tinted, opacity: state.tinted ? 0.6 : 1, depthWrite: !state.tinted,
+      side: state.tinted ? THREE.DoubleSide : THREE.FrontSide });
+  }
+  matCache.set(key, m);
+  return m;
+}
+const edgeCache = new Map();
+function edgeMaterial(kind, id) {
+  const key = kind === 'base' ? 'base:' + id : kind;
+  let m = edgeCache.get(key);
+  if (m) return m;
+  if (kind === 'sel') m = new THREE.LineBasicMaterial({ color: 0xff7a00, depthTest: false, transparent: true });
+  else if (kind === 'hit') m = new THREE.LineBasicMaterial({ color: 0xe0201a });
+  else if (kind === 'float') m = new THREE.LineBasicMaterial({ color: 0xf29a00 });
+  else if (id === 'clear') m = new THREE.LineBasicMaterial({ color: 0x4d9cc2, transparent: true, opacity: 0.95 });
+  else m = new THREE.LineBasicMaterial({ color: new THREE.Color((COLOR[id] || COLOR.red).hex).multiplyScalar(0.5), transparent: true, opacity: 0.55 });
+  edgeCache.set(key, m);
+  return m;
+}
+
+// ---- analysis overlays: red = material overlapping, green = seated joint, amber = partly in
+const overlay = new THREE.Group();
+scene.add(overlay);
+const unitBox = new THREE.BoxGeometry(1, 1, 1);
+const unitEdges = new THREE.EdgesGeometry(unitBox);
+const hitFill = new THREE.MeshBasicMaterial({ color: 0xff2a1a, transparent: true, opacity: 0.5, depthTest: false });
+const hitLine = new THREE.LineBasicMaterial({ color: 0xb00000, depthTest: false });
+const jointLine = { true: new THREE.LineBasicMaterial({ color: 0x10b860, depthTest: false }), false: new THREE.LineBasicMaterial({ color: 0xff9f00, depthTest: false }) };
+function placeBox(obj, b, pad) {
+  obj.position.set((b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2);
+  obj.scale.set(Math.max(b[3] - b[0], 0.05) + 2 * pad, Math.max(b[4] - b[1], 0.05) + 2 * pad, Math.max(b[5] - b[2], 0.05) + 2 * pad);
+}
+function rebuildOverlay() {
+  overlay.clear();
+  for (const c of analysis.collisions) for (const b of c.boxes) {
+    const m = new THREE.Mesh(unitBox, hitFill); placeBox(m, b, 0.25); m.renderOrder = 40; overlay.add(m);
+    const e = new THREE.LineSegments(unitEdges, hitLine); placeBox(e, b, 0.25); e.renderOrder = 41; overlay.add(e);
+  }
+  if (state.showJoints) for (const j of analysis.joints) {
+    const e = new THREE.LineSegments(unitEdges, jointLine[j.seated]); placeBox(e, j.box, 0.6); e.renderOrder = 35; overlay.add(e);
+  }
+}
+
+const m4 = new THREE.Matrix4();
+function syncScene() {
+  const S = state.params.pitch, live = new Set();
+  state.cards.forEach((card, idx) => {
+    live.add(card.id);
+    let v = views.get(card.id);
+    const symbol = Core.symbolForCard(card.id, state.params) || '';
+    if (!v) {
+      const g = geomFor(symbol);
+      const mesh = new THREE.Mesh(g.geom, cardMaterial(card.color));
+      const edges = new THREE.LineSegments(g.edges, edgeMaterial('base', card.color));
+      const pick = new THREE.Mesh(geomFor('').geom, pickMat);
+      pick.userData.id = card.id;
+      const group = new THREE.Group();
+      group.add(mesh, edges, pick);
+      cardsGroup.add(group);
+      v = { group, mesh, edges, pick, symbol };
+      views.set(card.id, v);
+    } else if (v.symbol !== symbol) {
+      const g = geomFor(symbol);
+      v.mesh.geometry = g.geom; v.edges.geometry = g.edges; v.symbol = symbol;
+    }
+    v.mesh.material = cardMaterial(card.color);
+    v.mesh.castShadow = card.color !== 'clear';
+    const kind = card.id === state.selected ? 'sel' : analysis.colliding.has(idx) ? 'hit' : floatingSet.has(idx) ? 'float' : 'base';
+    v.edges.material = edgeMaterial(kind, card.color);
+    v.edges.renderOrder = kind === 'sel' ? 50 : 0;
+    const R = card.R;
+    m4.set(R[0], R[1], R[2], 0, R[3], R[4], R[5], 0, R[6], R[7], R[8], 0, 0, 0, 0, 1);
+    v.group.quaternion.setFromRotationMatrix(m4);
+    v.group.position.set(card.c[0] * S, card.c[1] * S, card.c[2] * S);
+  });
+  for (const [id, v] of views) if (!live.has(id)) { cardsGroup.remove(v.group); views.delete(id); }
+  rebuildOverlay();
+}
+
+function buildSphere() {
+  const box = new THREE.Box3();
+  const S = state.params.pitch;
+  if (!analysis.world.length) box.set(new THREE.Vector3(0, 0, 0), new THREE.Vector3(3 * S, 3 * S, 2 * S));
+  for (const w of analysis.world) {
+    box.expandByPoint(new THREE.Vector3(w.bounds[0], w.bounds[1], w.bounds[2]));
+    box.expandByPoint(new THREE.Vector3(w.bounds[3], w.bounds[4], w.bounds[5]));
+  }
+  return box.getBoundingSphere(new THREE.Sphere());
+}
+function fitLight(sphere) {
+  const r = Math.max(sphere.radius, 60), c = sphere.center;
+  sun.position.set(c.x + r * 0.9, c.y - r * 1.4, c.z + r * 2.4);
+  sun.target.position.copy(c);
+  const sc = sun.shadow.camera;
+  sc.left = -r * 1.7; sc.right = r * 1.7; sc.top = r * 1.7; sc.bottom = -r * 1.7; sc.near = 1; sc.far = r * 9;
+  sc.updateProjectionMatrix();
+}
+function frameAll() {
+  const s = buildSphere();
+  const vfov = THREE.MathUtils.degToRad(camera.fov);
+  const hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
+  const dist = (Math.max(s.radius, 20) / Math.sin(Math.min(vfov, hfov) / 2)) * 1.08;
+  const dir = camera.position.clone().sub(controls.target).normalize();
+  controls.target.copy(s.center);
+  camera.position.copy(s.center).addScaledVector(dir, dist);
+  controls.update();
+}
+function resize() {
+  const r = viewport.getBoundingClientRect();
+  renderer.setSize(Math.max(1, r.width), Math.max(1, r.height));
+  camera.aspect = Math.max(1, r.width) / Math.max(1, r.height);
+  camera.updateProjectionMatrix();
+}
+
+// ------------------------------------------------------------------ refresh
+function refresh() {
+  analysis = Core.analyze(state.cards, G);
+  floatingSet = new Set(analysis.floating);
+  syncScene();
+  fitLight(buildSphere());
+  renderStatus();
+  renderSelection();
+  $('#btnUndo').disabled = hist.index <= 0;
+  $('#btnRedo').disabled = hist.index >= hist.stack.length - 1;
+}
+
+// ------------------------------------------------------------------ actions
+let toastTimer = null;
+function toast(msg, kind) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.className = 'show' + (kind ? ' ' + kind : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.className = ''; }, 2400);
+}
+function select(id) {
+  state.selected = id;
+  refresh();
+}
+function cycleSelection(dir) {
+  if (!state.cards.length) return;
+  const i = state.cards.findIndex(c => c.id === state.selected);
+  const n = state.cards.length;
+  select(state.cards[(i < 0 ? (dir > 0 ? 0 : n - 1) : (i + dir + n) % n)].id);
+}
+function needSelection() {
+  const c = selectedCard();
+  if (!c) toast('Select a card first');
+  return c;
+}
+function minZ(card) { return Core.cardBoxes(card, G).bounds[2]; }
+
+function moveBy(axis, amount) {
+  const card = needSelection();
+  if (!card) return;
+  const c = card.c.slice();
+  c[axis] = Core.round9(c[axis] + amount);
+  const next = { ...card, c };
+  if (minZ(next) < G.D.ground - 1e-6) { toast('The ground is in the way'); return; }
+  replaceCard(next);
+  commit('move');
+}
+function rotateSelected(axis, dir) {
+  const card = needSelection();
+  if (!card) return;
+  replaceCard(Core.groundLift(Core.rotateCard(card, axis, dir, state.params), G));
+  commit('rotate');
+}
+function dropSelected() {
+  const card = needSelection();
+  if (!card) return;
+  const idx = state.cards.indexOf(card);
+  const z = Core.dropPosition(idx, state.cards, G);
+  const fell = card.c[2] - z;
+  if (Math.abs(fell) < 1e-9) { toast('Already resting on something'); return; }
+  replaceCard({ ...card, c: [card.c[0], card.c[1], z] });
+  commit('drop');
+  const js = analysis.joints.filter(j => j.a === idx || j.b === idx);
+  const seated = js.filter(j => j.seated).length;
+  toast(`Dropped ${sl(fell)} slot${fell === 1 ? '' : 's'}` + (js.length ? ` · ${plural(seated, 'seated joint')}` : minZ(selectedCard()) <= G.D.ground + 1e-6 ? ' to the ground' : ' onto an edge'));
+}
+function spawn(card) {
+  // Lift by whole slots so the new card hovers one slot above the build (keeps slot alignment).
+  const S = state.params.pitch, g = G.D.ground;
+  const top = analysis.world.length ? (Math.max(...analysis.world.map(w => w.bounds[5])) - g) / S : null;
+  const bottom = (minZ(card) - g) / S;
+  const k = top === null ? Math.max(0, Math.ceil(-bottom - 1e-9)) : Math.ceil(top + 1 - bottom - 1e-9);
+  card.c = [card.c[0], card.c[1], Core.round9(card.c[2] + k)];
+  state.cards = [...state.cards, card];
+  state.selected = card.id;
+  commit('add');
+}
+function addCard() {
+  const base = selectedCard();
+  let card;
+  if (base) {
+    card = Core.rotateCard({ ...base, id: nextId(), color: state.color }, 'z', 1, state.params);
+  } else {
+    card = { id: nextId(), color: state.color, ...Core.place(state.params, '+x', '+z', [0, 0.5, 0]) };
+    card.color = state.color;
+  }
+  spawn(card);
+  toast(base ? 'New card above, turned 90°. Press G to drop it in' : 'New card added. Press G to drop it');
+}
+function duplicateSelected() {
+  const card = needSelection();
+  if (!card) return;
+  spawn({ ...card, R: card.R.slice(), c: card.c.slice(), id: nextId() });
+  toast('Copy placed above the build. Press G to drop it');
+}
+function deleteSelected() {
+  const card = needSelection();
+  if (!card) return;
+  state.cards = state.cards.filter(c => c.id !== card.id);
+  state.selected = null;
+  commit('delete');
+}
+function pickColor(id) {
+  state.color = id;
+  const card = selectedCard();
+  if (card) { replaceCard({ ...card, color: id }); commit('color'); }
+  else save();
+  renderSwatches();
+}
+function loadExample(name) {
+  if (name === 'dense' && !state.params.halfSlots) {
+    // show why it needs them: load it anyway so the overlaps are visible
+    setTimeout(() => toast('The dense crate needs half-step slots: tick "Slots every half step" to make it fit', 'bad'), 2500);
+  }
+  state.cards = Core.buildExample(name, state.params);
+  state.selected = null;
+  commit('example');
+  frameAll();
+  const a = analysis;
+  toast(`${plural(state.cards.length, 'card')} · ${plural(a.joints.filter(j => j.seated).length, 'seated joint')} · ${plural(a.collisions.length, 'collision')}`, a.collisions.length ? 'bad' : '');
+}
+function settleAll() {
+  state.cards = Core.settle(state.cards, G);
+  commit('settle');
+  toast('Everything dropped to rest');
+}
+function setParams(next, tag) {
+  const old = state.params;
+  let cards = state.cards;
+  if (next.cols !== old.cols || next.rows !== old.rows) {
+    // keep each card's corner / sheet plane where it was
+    cards = cards.map(c => ({ ...c, c: Core.centerFromAnchor(c.R, Core.anchorOf(c, old), next) }));
+  }
+  state.params = next;
+  G = Core.buildGeometry(next);
+  rebuildCardGeometry();
+  if (next.pitch !== old.pitch) rebuildGrid();
+  // Seats sit on the grid, so only the slot depth and card height move them. Everything else
+  // (thickness, clearance, pitch, edge trim) leaves cards where they are and shows any overlap.
+  const seatsMove = next.depthFrac !== old.depthFrac || next.rows !== old.rows;
+  if (state.autoSettle && seatsMove && cards.length) cards = Core.settle(cards, G);
+  state.cards = cards;
+  renderParams();
+  renderDesign();
+  commit(tag);
+}
+function setSymbols(change) {
+  setParams({ ...state.params, symbols: { ...Core.symbolSettings(state.params), ...change } }, 'param:symbols');
+}
+function setParam(key, value) {
+  const def = PARAM_DEFS.find(d => d.key === key);
+  if (!Number.isFinite(value)) return renderParams();
+  value = Math.min(def.max, Math.max(def.min, def.int ? Math.round(value) : value));
+  if (state.params[key] === value) return renderParams();
+  setParams({ ...state.params, [key]: value }, 'param:' + key);
+}
+
+function download(name, text, type) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 0);
+}
+
+// ------------------------------------------------------------------ camera-relative arrows
+function viewAxes() {
+  const f = new THREE.Vector3();
+  camera.getWorldDirection(f);
+  f.z = 0;
+  if (f.lengthSq() < 1e-8) f.set(0, 1, 0);
+  f.normalize();
+  const r = new THREE.Vector3(f.y, -f.x, 0);
+  const dom = v => (Math.abs(v.x) >= Math.abs(v.y) ? [0, Math.sign(v.x)] : [1, Math.sign(v.y)]);
+  return { fwd: dom(f), right: dom(r) };
+}
+
+// ------------------------------------------------------------------ move / rotate gizmo
+// Arrows step or slide the selected card along an axis; arcs (with arrowheads) turn it 90°.
+// It sits on the card's rotation pivot, keeps a constant size on screen, and draws on top.
+const GIZMO_PX = 110;                                   // arrow length on screen
+const AXIS_COL = [0xe0453b, 0x24a552, 0x3b78df];
+const HILITE = 0xffb000;
+const AXV = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)];
+const UPV = new THREE.Vector3(0, 1, 0);
+const gizmo = new THREE.Group();
+gizmo.visible = false;
+scene.add(gizmo);
+const handles = [];   // { name, kind: 'move'|'turn'|'rot', axis, dir, color, parts, hits, mark }
+const hitMat = new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide });
+const gizmoMat = (color, opacity = 0.97) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
+function addHandle(h) {
+  for (const m of h.parts) m.renderOrder = 100;
+  for (const m of h.hits) m.userData.handle = h;
+  handles.push(h);
+}
+function labelSprite(text, color) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d');
+  g.font = 'bold 42px -apple-system, "Segoe UI", Roboto, sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.lineWidth = 9; g.strokeStyle = 'rgba(255,255,255,.92)'; g.strokeText(text, 32, 35);
+  g.fillStyle = color; g.fillText(text, 32, 35);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, depthWrite: false, transparent: true }));
+  sp.scale.setScalar(0.2);
+  sp.renderOrder = 101;
+  return sp;
+}
+// translate arrows: +/- along each axis
+for (let i = 0; i < 3; i++) for (const dir of [1, -1]) {
+  const mat = gizmoMat(AXIS_COL[i], dir > 0 ? 0.97 : 0.72);
+  const arrow = new THREE.Group();
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.6, 10), mat);
+  shaft.position.y = 0.19 + 0.3;
+  const head = new THREE.Mesh(new THREE.ConeGeometry(0.078, 0.21, 20), mat);
+  head.position.y = 0.79 + 0.105;
+  const hit = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.84, 8), hitMat);
+  hit.position.y = 0.16 + 0.42;
+  arrow.add(shaft, head, hit);
+  arrow.quaternion.setFromUnitVectors(UPV, AXV[i].clone().multiplyScalar(dir));
+  if (dir > 0) { const lab = labelSprite('XYZ'[i], '#' + AXIS_COL[i].toString(16).padStart(6, '0')); lab.position.y = 1.12; arrow.add(lab); }
+  gizmo.add(arrow);
+  addHandle({ name: `move${dir > 0 ? '+' : '-'}${'xyz'[i]}`, kind: 'move', axis: i, dir, color: AXIS_COL[i], parts: [shaft, head], hits: [hit], mark: head, group: arrow });
+}
+// rotate arcs: a quarter circle in the plane of the other two axes, arrowheads at both ends
+const ARC_R = 0.6, MARGIN = THREE.MathUtils.degToRad(13), SPAN = Math.PI / 2 - 2 * MARGIN;
+const BASIS = [[1, 2], [2, 0], [0, 1]]; // b1 x b2 = rotation axis, so increasing angle = +90° turn
+const arcs = [];
+for (let a = 0; a < 3; a++) {
+  const [i1, i2] = BASIS[a];
+  const frame = new THREE.Group();
+  frame.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(AXV[i1], AXV[i2], AXV[a]));
+  const spin = new THREE.Group();
+  frame.add(spin);
+  const bodyMat = gizmoMat(AXIS_COL[a]);
+  const arc = new THREE.Mesh(new THREE.TorusGeometry(ARC_R, 0.021, 8, 28, SPAN), bodyMat);
+  const arcHit = new THREE.Mesh(new THREE.TorusGeometry(ARC_R, 0.075, 6, 16, SPAN), hitMat);
+  arc.rotation.z = arcHit.rotation.z = MARGIN;
+  spin.add(arc, arcHit);
+  const mid = new THREE.Object3D();
+  mid.position.set(ARC_R * Math.cos(MARGIN + SPAN / 2), ARC_R * Math.sin(MARGIN + SPAN / 2), 0);
+  spin.add(mid);
+  addHandle({ name: `arc-${'xyz'[a]}`, kind: 'rot', axis: a, dir: 0, color: AXIS_COL[a], parts: [arc], hits: [arcHit], mark: mid });
+  for (const [theta, sign] of [[MARGIN + SPAN, 1], [MARGIN, -1]]) {
+    const tan = new THREE.Vector3(-Math.sin(theta), Math.cos(theta), 0).multiplyScalar(sign);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.18, 18), gizmoMat(AXIS_COL[a]));
+    cone.position.set(ARC_R * Math.cos(theta), ARC_R * Math.sin(theta), 0).addScaledVector(tan, 0.065);
+    cone.quaternion.setFromUnitVectors(UPV, tan);
+    const coneHit = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), hitMat);
+    coneHit.position.copy(cone.position);
+    spin.add(cone, coneHit);
+    addHandle({ name: `rot${sign > 0 ? '+' : '-'}${'xyz'[a]}`, kind: 'turn', axis: a, dir: sign, color: AXIS_COL[a], parts: [cone], hits: [coneHit], mark: cone });
+  }
+  arcs.push({ b1: AXV[i1], b2: AXV[i2], spin, frame });
+  gizmo.add(frame);
+}
+// centre dot: drag it to slide the card freely on the floor plane (⇧ = up/down), like grabbing the card
+{
+  const dot = new THREE.Mesh(new THREE.SphereGeometry(0.08, 20, 14), gizmoMat(0x2b3440));
+  const dotHit = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), hitMat);
+  gizmo.add(dot, dotHit);
+  addHandle({ name: 'free', kind: 'free', axis: -1, dir: 0, color: 0x2b3440, parts: [dot], hits: [dotHit], mark: dot });
+}
+let hovered = null, gdrag = null;
+function setHover(h) {
+  if (hovered === h) return;
+  if (hovered) for (const m of hovered.parts) m.material.color.setHex(hovered.color);
+  hovered = h;
+  if (h) for (const m of h.parts) m.material.color.setHex(HILITE);
+}
+function updateGizmo() {
+  const card = state.showGizmo ? selectedCard() : null;
+  gizmo.visible = !!card;
+  if (!card) { setHover(null); return; }
+  const S = state.params.pitch, off = Core.apply(card.R, Core.pivotLocal(state.params));
+  gizmo.position.set((card.c[0] + off[0]) * S, (card.c[1] + off[1]) * S, (card.c[2] + off[2]) * S);
+  const h = renderer.domElement.clientHeight || 1;
+  const perPx = (2 * camera.position.distanceTo(gizmo.position) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / h;
+  gizmo.scale.setScalar(GIZMO_PX * perPx);
+  if (!(gdrag && gdrag.h.kind !== 'move')) { // keep arcs still while one is being dragged
+    const rel = camera.position.clone().sub(gizmo.position);
+    for (const a of arcs) {
+      const s1 = rel.dot(a.b1) >= 0, s2 = rel.dot(a.b2) >= 0; // turn each arc into the quadrant facing the camera
+      a.spin.rotation.z = s1 ? (s2 ? 0 : -Math.PI / 2) : (s2 ? Math.PI / 2 : Math.PI);
+    }
+    // hide handles you'd be looking straight down (arrows) or edge-on at (arcs): they can't be used from there
+    const view = rel.normalize();
+    for (const h of handles) if (h.kind === 'move') h.group.visible = Math.abs(view.dot(AXV[h.axis])) < 0.97;
+    arcs.forEach((a, i) => { a.frame.visible = Math.abs(view.dot(AXV[i])) > 0.12; });
+  }
+  gizmo.updateMatrixWorld(true);
+}
+function pickGizmo(ev) {
+  if (!gizmo.visible) return null;
+  setRay(ev);
+  const live = handles.filter(h => { for (let o = h.hits[0]; o; o = o.parent) if (!o.visible) return false; return true; });
+  const hits = raycaster.intersectObjects(live.flatMap(h => h.hits), false);
+  if (!hits.length) return null;
+  // the centre dot wins (an arrow pointing at the camera would otherwise cover it); arrowheads win over their arc
+  const dot = hits.find(x => x.object.userData.handle.kind === 'free');
+  if (dot) return dot.object.userData.handle;
+  const near = hits.filter(x => x.distance - hits[0].distance < 1e-6 + gizmo.scale.x * 0.12);
+  return (near.find(x => x.object.userData.handle.kind === 'turn') || hits[0]).object.userData.handle;
+}
+// distance (mm) along the axis line through `origin` to the point nearest the mouse ray
+function axisParam(origin, axisVec) {
+  const r0 = raycaster.ray.origin, rd = raycaster.ray.direction;
+  const w0 = origin.clone().sub(r0);
+  const b = axisVec.dot(rd), d = axisVec.dot(w0), e = rd.dot(w0);
+  const denom = 1 - b * b;
+  return denom < 1e-4 ? null : (b * e - d) / denom;
+}
+// angle of the mouse around an axis, measured in that arc's plane
+function planeAngle(origin, a) {
+  const p = new THREE.Vector3();
+  if (!raycaster.ray.intersectPlane(new THREE.Plane().setFromNormalAndCoplanarPoint(AXV[a], origin), p)) return null;
+  p.sub(origin);
+  return p.lengthSq() < 1e-9 ? null : Math.atan2(p.dot(arcs[a].b2), p.dot(arcs[a].b1));
+}
+
+// ------------------------------------------------------------------ pointer: select + drag
+const raycaster = new THREE.Raycaster();
+const ndc = new THREE.Vector2();
+function setRay(ev) {
+  const r = renderer.domElement.getBoundingClientRect();
+  ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+  raycaster.setFromCamera(ndc, camera);
+}
+function pick(ev) {
+  setRay(ev);
+  const hits = raycaster.intersectObjects([...views.values()].map(v => v.pick), false);
+  return hits.length ? { id: hits[0].object.userData.id, point: hits[0].point.clone() } : null;
+}
+let press = null, drag = null;
+viewport.addEventListener('pointerdown', ev => {
+  if (ev.target !== renderer.domElement || ev.button !== 0) return;
+  const gh = pickGizmo(ev);
+  if (gh) {
+    controls.enabled = false; // capture phase: OrbitControls never sees this press
+    press = null;
+    setHover(gh);
+    if (gh.kind === 'free') { startCardDrag(gizmo.position.clone(), ev.shiftKey); return; }
+    const origin = gizmo.position.clone();
+    gdrag = { h: gh, x: ev.clientX, y: ev.clientY, moved: false, origin, startC: selectedCard().c.slice(), applied: 0, accum: 0 };
+    if (gh.kind === 'move') gdrag.t0 = axisParam(origin, AXV[gh.axis]);
+    else gdrag.last = planeAngle(origin, gh.axis);
+    setHover(gh);
+    press = null;
+    return;
+  }
+  const hit = pick(ev);
+  press = { x: ev.clientX, y: ev.clientY, hit };
+  if (hit && hit.id === state.selected) {
+    controls.enabled = false; // runs in the capture phase, before OrbitControls sees the event
+    startCardDrag(hit.point, ev.shiftKey);
+  }
+}, true);
+// Free drag of the selected card: on a horizontal plane through `point`, or a vertical one with ⇧.
+function startCardDrag(point, vertical) {
+  const normal = new THREE.Vector3(0, 0, 1);
+  if (vertical) {
+    camera.getWorldDirection(normal);
+    normal.z = 0;
+    if (normal.lengthSq() < 1e-8) normal.set(0, 1, 0);
+    normal.normalize();
+  }
+  const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(normal, point);
+  const start = new THREE.Vector3();
+  if (!raycaster.ray.intersectPlane(plane, start)) start.copy(point);
+  drag = { id: state.selected, plane, start, startC: selectedCard().c.slice(), vertical, moved: false };
+  renderer.domElement.style.cursor = 'grabbing';
+}
+window.addEventListener('pointermove', ev => {
+  if (gdrag) { gizmoDrag(ev); return; }
+  if (!drag) {
+    if (ev.target === renderer.domElement && !ev.buttons) {
+      const gh = pickGizmo(ev);
+      setHover(gh);
+      if (gh) { renderer.domElement.style.cursor = gh.kind === 'free' ? 'move' : gh.kind === 'rot' ? 'grab' : 'pointer'; return; }
+      const h = pick(ev);
+      renderer.domElement.style.cursor = h && h.id === state.selected ? 'grab' : h ? 'pointer' : '';
+    } else if (ev.target !== renderer.domElement) setHover(null);
+    return;
+  }
+  setRay(ev);
+  const pt = new THREE.Vector3();
+  if (!raycaster.ray.intersectPlane(drag.plane, pt)) return;
+  const S = state.params.pitch, step = ev.altKey ? 1 : currentStep();
+  const snap = v => Math.round(v / S / step) * step;
+  const c = drag.startC.slice();
+  if (drag.vertical) c[2] = Core.round9(c[2] + snap(pt.z - drag.start.z));
+  else { c[0] = Core.round9(c[0] + snap(pt.x - drag.start.x)); c[1] = Core.round9(c[1] + snap(pt.y - drag.start.y)); }
+  const card = selectedCard();
+  if (!card || c.every((v, i) => v === card.c[i])) return;
+  const next = { ...card, c };
+  if (minZ(next) < G.D.ground - 1e-6) return;
+  replaceCard(next);
+  drag.moved = true;
+  refresh();
+});
+function gizmoDrag(ev) {
+  if (!gdrag.moved && Math.hypot(ev.clientX - gdrag.x, ev.clientY - gdrag.y) < 4) return;
+  gdrag.moved = true;
+  renderer.domElement.style.cursor = 'grabbing';
+  setRay(ev);
+  const h = gdrag.h, card = selectedCard();
+  if (!card) return;
+  if (h.kind === 'move') {
+    const t = axisParam(gdrag.origin, AXV[h.axis]);
+    if (t === null || gdrag.t0 === null) return;
+    const step = ev.shiftKey ? 1 : currentStep();
+    const n = Math.round((t - gdrag.t0) / state.params.pitch / step);
+    const c = gdrag.startC.slice();
+    c[h.axis] = Core.round9(c[h.axis] + n * step);
+    if (c.every((v, i) => v === card.c[i])) return;
+    const next = { ...card, c };
+    if (minZ(next) < G.D.ground - 1e-6) return;
+    replaceCard(next);
+    refresh();
+  } else { // dragging an arc (or an arrowhead) turns the card every 90° of drag
+    const ang = planeAngle(gdrag.origin, h.axis);
+    if (ang === null || gdrag.last === null) { gdrag.last = ang; return; }
+    let d = ang - gdrag.last;
+    while (d > Math.PI) d -= 2 * Math.PI;
+    while (d < -Math.PI) d += 2 * Math.PI;
+    gdrag.accum += d;
+    gdrag.last = ang;
+    const turns = Math.round(gdrag.accum / (Math.PI / 2));
+    if (turns === gdrag.applied) return;
+    const dir = turns > gdrag.applied ? 1 : -1;
+    let c = card;
+    for (let k = gdrag.applied; k !== turns; k += dir) c = Core.rotateCard(c, 'xyz'[h.axis], dir, state.params);
+    gdrag.applied = turns;
+    replaceCard(Core.groundLift(c, G));
+    refresh();
+  }
+}
+window.addEventListener('pointerup', ev => {
+  if (gdrag) {
+    const h = gdrag.h, moved = gdrag.moved;
+    gdrag = null;
+    controls.enabled = true;
+    renderer.domElement.style.cursor = '';
+    if (!moved) {
+      if (h.kind === 'move') moveBy(h.axis, h.dir * (ev.shiftKey ? 1 : currentStep()));
+      else if (h.kind === 'turn') rotateSelected('xyz'[h.axis], h.dir);
+      else toast('Drag along the arc to turn the card, or click an arrowhead');
+    } else commit();
+    return;
+  }
+  if (drag) {
+    if (drag.moved) commit('drag');
+    drag = null;
+    controls.enabled = true;
+    setHover(null);
+    renderer.domElement.style.cursor = 'grab';
+  } else if (press && Math.hypot(ev.clientX - press.x, ev.clientY - press.y) < 5) {
+    select(press.hit ? press.hit.id : null);
+  }
+  press = null;
+});
+
+// ------------------------------------------------------------------ keyboard
+window.addEventListener('keydown', ev => {
+  if (ev.target.closest && ev.target.closest('input, select, textarea')) return;
+  const mod = ev.metaKey || ev.ctrlKey;
+  if (mod && ev.code === 'KeyZ') { ev.preventDefault(); ev.shiftKey ? redo() : undo(); return; }
+  if (mod && ev.code === 'KeyY') { ev.preventDefault(); redo(); return; }
+  if (mod || ev.altKey) return;
+  const amt = ev.shiftKey ? 1 : currentStep();
+  let handled = true;
+  switch (ev.key) {
+    case 'ArrowUp': case 'ArrowDown': case 'ArrowLeft': case 'ArrowRight': {
+      const { fwd, right } = viewAxes();
+      const vertical = ev.key === 'ArrowUp' || ev.key === 'ArrowDown';
+      const [ax, sg] = vertical ? fwd : right;
+      const s = ev.key === 'ArrowUp' || ev.key === 'ArrowRight' ? 1 : -1;
+      moveBy(ax, sg * s * amt);
+      break;
+    }
+    case 'PageUp': moveBy(2, amt); break;
+    case 'PageDown': moveBy(2, -amt); break;
+    case 'Delete': case 'Backspace': deleteSelected(); break;
+    case 'Escape': select(null); break;
+    case 'Tab': cycleSelection(ev.shiftKey ? -1 : 1); break;
+    case ' ': dropSelected(); break;
+    default: handled = false;
+  }
+  if (!handled) {
+    handled = true;
+    const rdir = ev.shiftKey ? -1 : 1;
+    switch (ev.code) {
+      case 'KeyE': moveBy(2, amt); break;
+      case 'KeyQ': moveBy(2, -amt); break;
+      case 'KeyX': rotateSelected('x', rdir); break;
+      case 'KeyY': rotateSelected('y', rdir); break;
+      case 'KeyZ': rotateSelected('z', rdir); break;
+      case 'KeyG': dropSelected(); break;
+      case 'KeyN': addCard(); break;
+      case 'KeyD': duplicateSelected(); break;
+      case 'KeyF': frameAll(); break;
+      case 'KeyH': state.showGizmo = !state.showGizmo; $('#showGizmo').checked = state.showGizmo; save(); break;
+      default:
+        if (/^Digit[1-7]$/.test(ev.code)) pickColor(COLORS[+ev.code.slice(5) - 1].id);
+        else handled = false;
+    }
+  }
+  if (handled) ev.preventDefault();
+});
+
+// ------------------------------------------------------------------ panel
+function renderSwatches() {
+  document.querySelectorAll('.swatch').forEach(b => b.classList.toggle('on', b.dataset.color === state.color));
+}
+function buildPanel() {
+  const sw = $('#swatches');
+  COLORS.forEach((c, i) => {
+    const b = document.createElement('button');
+    b.className = 'swatch' + (c.id === 'clear' ? ' clear' : '');
+    if (c.id !== 'clear') b.style.background = c.hex;
+    b.dataset.color = c.id;
+    b.title = `${c.name} (${i + 1})`;
+    b.setAttribute('aria-label', c.name);
+    b.innerHTML = `<span>${c.id === 'clear' ? 'clear' : c.name.toLowerCase()}</span>`;
+    b.onclick = () => pickColor(c.id);
+    sw.appendChild(b);
+  });
+
+  const ctl = $('#ctl');
+  for (const ax of AXES) {
+    const i = AXES.indexOf(ax), up = ax.toUpperCase();
+    const lab = document.createElement('span');
+    lab.className = 'ax ax-' + ax; lab.textContent = up;
+    ctl.appendChild(lab);
+    for (const [txt, title, fn] of [
+      [`−${up}`, `Move −${up} by one grid step (⇧ = whole slot)`, e => moveBy(i, -(e.shiftKey ? 1 : currentStep()))],
+      [`+${up}`, `Move +${up} by one grid step (⇧ = whole slot)`, e => moveBy(i, e.shiftKey ? 1 : currentStep())],
+      [`↺ ${up}`, `Rotate +90° about ${up} (key ${up})`, () => rotateSelected(ax, 1)],
+      [`↻ ${up}`, `Rotate −90° about ${up} (⇧${up})`, () => rotateSelected(ax, -1)],
+    ]) {
+      const b = document.createElement('button');
+      b.className = 'ax-' + ax; b.textContent = txt; b.title = title; b.onclick = fn;
+      ctl.appendChild(b);
+    }
+  }
+
+  const seg = $('#stepSeg');
+  for (const [v, label] of [['auto', 'Auto'], ['1', '1'], ['0.5', '½'], ['0.25', '¼']]) {
+    const b = document.createElement('button');
+    b.dataset.v = v; b.textContent = label;
+    b.onclick = () => { state.stepMode = v; save(); renderStep(); };
+    seg.appendChild(b);
+  }
+
+  const host = $('#params');
+  for (const d of PARAM_DEFS) {
+    const wrap = document.createElement('div');
+    wrap.className = 'param';
+    wrap.innerHTML = `
+      <div class="phead"><label for="r-${d.key}">${d.label}</label>
+        <span class="pval"><span class="extra" id="x-${d.key}"></span><input type="number" id="n-${d.key}" step="${d.key === 'depthFrac' ? 0.05 : d.step}"> <span>${d.unit}</span></span></div>
+      <input type="range" id="r-${d.key}" min="${d.min}" max="${d.max}" step="${d.step}">
+      ${d.chips ? `<div class="chips">${d.chips.map(([v, l]) => `<button data-v="${v}">${l}</button>`).join('')}</div>` : ''}
+      ${d.note ? `<div class="pnote">${d.note}</div>` : ''}`;
+    host.appendChild(wrap);
+    wrap.querySelector('input[type=range]').addEventListener('input', e => setParam(d.key, +e.target.value));
+    wrap.querySelector('input[type=number]').addEventListener('change', e => {
+      const v = +e.target.value;
+      setParam(d.key, d.key === 'depthFrac' ? v / state.params.pitch : v);
+    });
+    wrap.querySelectorAll('.chips button').forEach(b => { b.onclick = () => setParam(d.key, +b.dataset.v); });
+  }
+
+  $('#autoSettle').onchange = e => { state.autoSettle = e.target.checked; save(); };
+  // card symbols
+  const SYM_COLOR = { club: '#17202b', diamond: '#d22a2a', heart: '#d22a2a', spade: '#17202b', money: '#1c8a4a', pig: '#e0679a',
+    asterisk: '#c8602f', G: '#2f6fd6', a: '#e08a00', infinity: '#1f5fe0', eye: '#7a3cc8', weave: '#0f8f70' };
+  for (const kind of Core.SYMBOL_KINDS) {
+    const sym = Core.SYMBOLS[kind], [x0, y0, x1, y1] = sym.bbox, pad = 0.4;
+    const b = document.createElement('button');
+    b.dataset.kind = kind;
+    b.title = `Use ${kind} symbols`;
+    b.innerHTML = `<svg viewBox="${x0 - pad} ${y0 - pad} ${x1 - x0 + 2 * pad} ${y1 - y0 + 2 * pad}" aria-hidden="true"><path fill="${SYM_COLOR[kind]}" d="${sym.outlines.map(o => 'M' + o.map(q => q.map(v => v.toFixed(2)).join(',')).join('L') + 'Z').join('')}"/></svg><span>${kind}</span>`;
+    b.onclick = () => {
+      const s = state.params.symbols, on = s.kinds.includes(kind);
+      if (on && s.kinds.length === 1) { toast('Keep at least one symbol (or turn symbols off)'); return; }
+      setSymbols({ kinds: Core.SYMBOL_KINDS.filter(k => (k === kind ? !on : s.kinds.includes(k))) });
+    };
+    $('#symKinds').appendChild(b);
+  }
+  $('#symOn').onchange = e => setSymbols({ on: e.target.checked ? 1 : 0 });
+  $('#symVertical').onchange = e => setSymbols({ vertical: e.target.checked ? 1 : 0 });
+  for (const v of ['random', 'even']) $(`#symMode button[data-v=${v}]`).onclick = () => setSymbols({ mode: v });
+  $('#symShuffle').onclick = () => { setSymbols({ seed: Math.floor(Math.random() * 1e9) }); toast('Symbols dealt again'); };
+  $('#symSize').addEventListener('input', e => setSymbols({ size: +e.target.value }));
+  $('#edgeInset').onchange = e => setParams({ ...state.params, edgeInset: e.target.checked ? 1 : 0 }, 'param:edgeInset');
+  $('#halfSlots').onchange = e => setParams({ ...state.params, halfSlots: e.target.checked ? 1 : 0 }, 'param:halfSlots');
+  $('#roundCorners').onchange = e => setParams({ ...state.params, roundCorners: e.target.checked ? 1 : 0 }, 'param:roundCorners');
+  $('#cornerRadius').addEventListener('input', e => setParams({ ...state.params, cornerRadius: +e.target.value }, 'param:cornerRadius'));
+  $('#showJoints').onchange = e => { state.showJoints = e.target.checked; save(); refresh(); };
+  $('#showGizmo').onchange = e => { state.showGizmo = e.target.checked; save(); };
+  $('#tinted').onchange = e => { state.tinted = e.target.checked; save(); refresh(); };
+  $('#kerf').onchange = e => { state.kerf = Math.max(0, Math.min(0.5, +e.target.value || 0)); e.target.value = state.kerf; save(); renderLayout(); };
+  const layNum = (id, key, min, max, after) => {
+    $(id).onchange = e => {
+      const v = +e.target.value;
+      const whole = key === 'count' || key === 'backs';
+      if (e.target.value === '' && whole) state.layout[key] = 0;
+      else if (Number.isFinite(v)) state.layout[key] = Math.min(max, Math.max(min, whole ? Math.round(v) : v));
+      if (after) after();
+      save(); renderLayoutInputs(); renderLayout();
+    };
+  };
+  // 3D-printed base
+  for (const [id, key] of [['#baseCols', 'cols'], ['#baseRows', 'rows'], ['#baseFloor', 'floor'], ['#baseClear', 'clearance']]) {
+    $(id).onchange = e => {
+      if (e.target.value !== '' && Number.isFinite(+e.target.value)) state.base[key] = +e.target.value;
+      Object.assign(state.base, baseSettingsNow(true));
+      save(); renderBase(true);
+    };
+  }
+  $('#baseHalf').onchange = e => { state.base.half = +e.target.value; save(); renderBase(); };
+  $('#baseDepth').addEventListener('input', e => {
+    state.base.depthFrac = +e.target.value * Core.gridFor(state.params.depthFrac).step;
+    save(); renderBase();
+  });
+  $('#btnBase').onclick = () => {
+    const g = Core.baseGeometry(state.params, state.base), st = g.settings;
+    if (g.issues.some(i => i[0] === 'error')) { toast(g.issues.find(i => i[0] === 'error')[1], 'bad'); return; }
+    download(`base_${st.cols}x${st.rows}${g.half ? "_half" : ""}_pitch${mm(state.params.pitch)}_groove${mm(g.grooveW)}x${mm(g.depth)}_floor${mm(st.floor)}.stl`, Core.baseSTL(state.params, state.base), 'model/stl');
+    toast(`Base saved: ${mm(g.W)} × ${mm(g.L)} × ${mm(g.H)} mm`);
+  };
+  const custom = () => { state.layout.setup = 'custom'; };
+  layNum('#layBedW', 'bedW', 1, 200, custom); layNum('#layBedH', 'bedH', 1, 200, custom);
+  layNum('#laySheetW', 'sheetW', 1, 200); layNum('#laySheetH', 'sheetH', 1, 200);
+  layNum('#laySheetM', 'sheetMargin', 0, 5); layNum('#layBedM', 'bedMargin', 0, 5);
+  layNum('#layGap', 'gap', 0, 50); layNum('#layCount', 'count', 0, 10000); layNum('#layBacks', 'backs', 0, 10000);
+  $('#btnArt').onclick = () => $('#artIn').click();
+  $('#artFill').onchange = e => { state.layout.artFill = e.target.checked; save(); renderLayoutInputs(); renderLayout(); };
+  $('#artCentre').addEventListener('input', e => { state.layout.artCentre = +e.target.value; save(); renderLayoutInputs(); scheduleLayout(); });
+  $('#artIn').onchange = async e => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    try {
+      setArt(await f.text(), f.name, true);
+      toast(`Back art: ${f.name}`);
+      if (!state.layout.backs) { state.layout.backs = 1; save(); }
+      renderLayoutInputs(); renderLayout();
+    } catch (err) { toast('Could not use that SVG: ' + err.message, 'bad'); }
+  };
+  $('#laySetup').onchange = e => {
+    state.layout.setup = e.target.value;
+    if (e.target.value === 'gf') Object.assign(state.layout, { bedW: 19.5, bedH: 11 });
+    save(); renderLayoutInputs(); renderLayout();
+  };
+  for (const v of ['separate', 'shared']) {
+    $(`#layMode button[data-v=${v}]`).onclick = () => { state.layout.shared = v === 'shared'; save(); renderLayoutInputs(); renderLayout(); };
+  }
+  $('#btnSheet').onclick = () => {
+    const L = currentLayout(), p = state.params;
+    if (!L.count) { toast('No cards fit with these settings', 'bad'); return; }
+    download(`sheet_${L.count}-cards${L.backs ? `_${L.backs}-backs` : ''}_${p.cols}x${p.rows}_pitch${mm(p.pitch)}_${mm(p.thickness)}mm_${L.shared ? 'shared' : 'separate'}.svg`, Core.layoutSVG(p, L), 'image/svg+xml');
+  };
+
+  $('#btnAdd').onclick = addCard;
+  $('#btnDrop').onclick = dropSelected;
+  $('#btnDup').onclick = duplicateSelected;
+  $('#btnDel').onclick = deleteSelected;
+  $('#btnSettle').onclick = settleAll;
+  $('#btnClear').onclick = () => { state.cards = []; state.selected = null; commit('clear'); };
+  $('#btnUndo').onclick = undo;
+  $('#btnRedo').onclick = redo;
+  $('#btnFrame').onclick = frameAll;
+  $('#exampleSel').onchange = e => { if (e.target.value) loadExample(e.target.value); e.target.value = ''; e.target.blur(); };
+  $('#btnRecommended').onclick = () => setParams({ ...Core.DEFAULTS, symbols: state.params.symbols }, 'preset');
+  $('#btnOriginal').onclick = () => setParams({ ...Core.ORIGINAL_SVG, symbols: state.params.symbols }, 'preset');
+  $('#btnTest').onclick = runTests;
+  $('#btnSVG').onclick = () => {
+    const p = state.params;
+    download(`slot-card_${p.cols}x${p.rows}_${mm(p.thickness)}mm_pitch${mm(p.pitch)}.svg`, Core.exportSVG(p, { kerf: state.kerf, copies: 1 }), 'image/svg+xml');
+  };
+  $('#btnSave').onclick = () => download('slot-card-build.json', JSON.stringify({ format: 'slot-card-build', version: 1, params: state.params, cards: state.cards }, null, 1), 'application/json');
+  $('#btnOpen').onclick = () => $('#fileIn').click();
+  $('#fileIn').onchange = async e => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    try {
+      const s = JSON.parse(await f.text());
+      if (!validParams(s.params) || !validCards(s.cards)) throw new Error('not a slot-card build');
+      state.params = normParams(s.params); state.cards = s.cards; state.selected = null;
+      G = Core.buildGeometry(state.params);
+      rebuildCardGeometry(); rebuildGrid(); renderParams(); renderDesign();
+      commit('open'); frameAll();
+      toast(`Opened ${plural(state.cards.length, 'card')}`);
+    } catch (err) { toast('Could not open that file: ' + err.message, 'bad'); }
+  };
+  // keep keyboard focus off buttons so Space / arrows always drive the scene
+  $('#panel').addEventListener('mousedown', e => { if (e.target.closest('button')) e.preventDefault(); });
+  viewport.addEventListener('mousedown', e => { if (e.target.closest('button')) e.preventDefault(); });
+}
+
+function renderStep() {
+  document.querySelectorAll('#stepSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === state.stepMode));
+  const g = G.D.grid;
+  $('#stepNow').textContent = `${frac(currentStep())} slot = ${mm(currentStep() * state.params.pitch)} mm`;
+  $('#stepSeg button[data-v=auto]').textContent = `Auto (${g.exact ? frac(g.step) : '½'})`;
+  $('#stepNote').textContent = g.exact
+    ? `Auto uses the coarsest grid every seated joint lands on: ${frac(g.step)} slot for these proportions. Hold ⇧ to move a whole slot.`
+    : 'These proportions don’t land joints on a clean grid, so Auto falls back to ½ slot. Use Drop (G) to seat cards.';
+}
+
+function renderParams() {
+  const p = state.params;
+  for (const d of PARAM_DEFS) {
+    const r = $('#r-' + d.key), n = $('#n-' + d.key);
+    r.value = p[d.key];
+    const shown = d.key === 'depthFrac' ? +(p.depthFrac * p.pitch).toFixed(2) : +(+p[d.key]).toFixed(d.int ? 0 : 3);
+    if (document.activeElement !== n) n.value = shown;
+    const x = $('#x-' + d.key);
+    if (d.key === 'depthFrac') x.textContent = `${frac(p.depthFrac)} pitch ·`;
+    else if (d.key === 'pitch') x.textContent = `${inch(p.pitch)}″ ·`;
+    else if (d.key === 'thickness') x.textContent = `${inch(p.thickness)}″ ·`;
+    else x.textContent = '';
+    r.closest('.param').querySelectorAll('.chips button').forEach(b => b.classList.toggle('on', Math.abs(+b.dataset.v - p[d.key]) < 1e-9));
+  }
+  $('#autoSettle').checked = state.autoSettle;
+  $('#edgeInset').checked = !!state.params.edgeInset;
+  renderSymbols();
+  $('#halfSlots').checked = !!state.params.halfSlots;
+  $('#roundCorners').checked = !!state.params.roundCorners;
+  $('#cornerRadiusRow').style.opacity = state.params.roundCorners ? '' : '.45';
+  $('#cornerRadius').disabled = !state.params.roundCorners;
+  if (document.activeElement !== $('#cornerRadius')) $('#cornerRadius').value = state.params.cornerRadius;
+  $('#cornerRadiusVal').textContent = !state.params.roundCorners ? 'square' : G.D.radius < state.params.cornerRadius - 1e-9
+    ? `${mm(G.D.radius)} mm (max for this card)` : `${mm(G.D.radius)} mm`;
+  $('#showJoints').checked = state.showJoints;
+  $('#showGizmo').checked = state.showGizmo;
+  $('#tinted').checked = state.tinted;
+  $('#kerf').value = state.kerf;
+  renderLayoutInputs();
+  renderStep();
+}
+
+function renderSymbols() {
+  const s = Core.symbolSettings(state.params);
+  $('#symSection').classList.toggle('off', !s.on);
+  $('#symOn').checked = !!s.on;
+  $('#symVertical').checked = !!s.vertical;
+  document.querySelectorAll('#symKinds button').forEach(b => b.classList.toggle('on', s.kinds.includes(b.dataset.kind)));
+  document.querySelectorAll('#symMode button').forEach(b => b.classList.toggle('on', b.dataset.v === s.mode));
+  if (document.activeElement !== $('#symSize')) $('#symSize').value = s.size;
+  const hole = G.holes[s.kinds[0]];
+  $('#symSizeVal').textContent = hole ? `${Math.round(s.size * 100)}% · ${s.kinds[0]} ${mm(hole.symH)} mm tall` : `${Math.round(s.size * 100)}%`;
+  const PLURAL = { money: 'money', G: 'G\u2019s', a: 'a\u2019s', infinity: 'infinities' };
+  const names = s.kinds.map(k => PLURAL[k] || k + 's');
+  const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+  $('#symNote').innerHTML = !s.on ? 'Cards are cut plain.'
+    : !hole ? '<span class="warn">This card is too small for a symbol to clear the slots.</span>'
+    : (s.kinds.length === 1 ? `Every card gets a ${s.kinds[0]}.`
+      : s.mode === 'even' ? `Equal numbers of ${list}, shuffled across the sheet.` : `Each card gets one of ${list} at random.`) +
+      ` Symbols keep at least ${mm(hole.web)} mm of acrylic to the slots and are cut as a separate blue step.`;
+}
+function renderDesign() {
+  const D = G.D, p = state.params, S = p.pitch;
+  const H = D.H, W = D.W, pad = Math.max(W, H) * 0.05;
+  const rects = G.localBoxes.map(b => `<rect x="${(b[0] + W / 2).toFixed(3)}" y="${(H - (b[4] + H / 2)).toFixed(3)}" width="${(b[3] - b[0]).toFixed(3)}" height="${(b[4] - b[1]).toFixed(3)}"/>`).join('');
+  const outline = D.valid && G.pieces === 1 ? `<polygon points="${G.prof.outline.map(([x, y]) => `${x.toFixed(3)},${(H - y).toFixed(3)}`).join(' ')}"/>` : '';
+  const sset = Core.symbolSettings(p), sh = sset.on && G.holes[sset.kinds[0]];
+  const holeSvg = sh && outline ? sh.outlines.map(o => `<polygon class="hole" points="${o.map(([x, y]) => `${(x + W / 2).toFixed(3)},${(H / 2 - y).toFixed(3)}`).join(' ')}"/>`).join('') : '';
+  const foot = D.e ? `<rect class="foot" x="0" y="0" width="${W}" height="${H}"/>` : '';
+  // mark the corner web (top-left corner): from the top slot's bottom to the side slot's wall
+  const wall = S / 2 - D.slotW / 2, d = D.d;
+  const web = D.cornerWeb > 0 ? `<line class="web" x1="${wall}" y1="${d}" x2="${d}" y2="${wall}"/>` : '';
+  $('#profile').innerHTML = `<svg class="prof" viewBox="${-pad} ${-pad} ${W + 2 * pad} ${H + 2 * pad}" preserveAspectRatio="xMidYMid meet">${foot}${rects}${outline}${holeSvg}${web}</svg>
+    <div class="profcap"><span>${mm(D.Wcut)} × ${mm(D.Hcut)} mm as cut (${inch(D.Wcut)}″ × ${inch(D.Hcut)}″)${D.e ? ' · dashed = grid' : ''}</span><span style="color:var(--accent)">— corner web</span></div>`;
+
+  const webCls = D.cornerWeb <= 0 || D.cornerWeb < 1 ? 'bad' : D.cornerWeb < p.thickness ? 'warn' : 'ok';
+  const gridCls = !D.grid.exact ? 'bad' : D.grid.q > 2 ? 'warn' : 'ok';
+  const rows = [
+    ['Slots', `${G.slots.length} per card, ${p.halfSlots ? 'every half step' : 'one per cell'}`],
+    ['Symbol cut-out', !sset.on ? 'off' : sh ? `${sset.kinds[0]} ${mm(sh.symW)} × ${mm(sh.symH)} mm, ${sset.vertical ? 'portrait' : 'landscape'}, ≥ ${mm(sh.web)} mm from slots` : '<span class="warn">no room</span>'],
+    ['Slot as cut (width × depth)', `${mm(D.slotW)} × ${mm(D.dp)} mm`],
+    ['Corners', D.radius ? `rounded, ${mm(D.radius)} mm radius` : 'square'],
+    ['Edges', D.e ? `trimmed ${mm(D.e)} mm inside the grid` : '<span class="warn">on the grid lines</span>'],
+    ['Joint engagement', `${mm(D.overlap)} mm`],
+    ['Edge margin (edge → slot)', `${mm(D.edgeMargin)} mm`],
+    ['Corner web', `<span class="${webCls}">${mm(D.cornerWeb)} mm</span>`],
+    ['Tab between slots', `<span class="${D.tab < p.thickness ? 'warn' : ''}">${mm(D.tab)} mm</span>`],
+    ['Layer rise (stacked crossing)', `${sl(D.rise)} slots · ${mm(D.rise * S)} mm`],
+    ['Seats land on', `<span class="${gridCls}">${D.grid.exact ? frac(D.grid.step) + '-slot grid' : 'no clean grid'}</span>`],
+    ['Pitch for web & tabs ≥ sheet', `≥ ${mm(D.minPitch)} mm`],
+  ];
+  $('#metrics').innerHTML = rows.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('');
+  const icon = { error: '<b class="bad">✗</b>', warn: '<b class="warn">!</b>', info: '<b class="info">i</b>' };
+  const list = D.issues.length ? D.issues : [['ok', 'No problems found with these proportions.']];
+  $('#issues').innerHTML = list.map(([lvl, txt]) => `<li>${icon[lvl] || '<b class="ok">✓</b>'}<span>${txt}</span></li>`).join('');
+  $('#testOut').innerHTML = '';
+  scheduleLayout();
+  renderBase();
+}
+
+// ------------------------------------------------------------------ laser sheet layout
+function layoutOpts() {
+  const L = state.layout, I = Core.INCH;
+  return { bedW: L.bedW * I, bedH: L.bedH * I, sheetW: L.sheetW * I, sheetH: L.sheetH * I, sheetMargin: L.sheetMargin * I,
+    bedMargin: L.bedMargin * I, gap: L.gap, shared: L.shared, kerf: state.kerf, count: L.count, backs: L.backs, art: ART,
+    artOpts: { fill: L.artFill, centre: L.artCentre } };
+}
+// ------------------------------------------------------------------ card-back art
+// The art for card backs: the last SVG the user loaded (kept in the browser), else the project's
+// card-back-glowforge.svg next to the simulator folder.
+const ART_STORE = STORE + ':art', DEFAULT_ART = '../card-back-glowforge.svg';
+let ART = null;
+function setArt(text, name, keep) {
+  const art = Core.parseArtSVG(text, name); // throws if there is nothing to score or cut
+  ART = art;
+  if (keep) {
+    const slim = String(text).replace(/<metadata\b[\s\S]*?<\/metadata>/g, '');
+    try { localStorage.setItem(ART_STORE, JSON.stringify({ name, text: slim })); } catch (e) { /* too big to keep: fine for this session */ }
+  }
+  return art;
+}
+async function loadArt() {
+  try {
+    const kept = JSON.parse(localStorage.getItem(ART_STORE) || 'null');
+    if (kept && kept.text) { setArt(kept.text, kept.name); return; }
+  } catch (e) { /* fall back to the default */ }
+  try {
+    const r = await fetch(DEFAULT_ART);
+    if (r.ok) setArt(await r.text(), DEFAULT_ART.split('/').pop());
+  } catch (e) { /* opened from file://: the user can load the SVG */ }
+}
+const currentLayout = () => Core.sheetLayout(state.params, layoutOpts());
+// The base settings as the core reads them (snapped depth, clamped sizes); `stored` keeps only the saved keys.
+function baseSettingsNow(stored) {
+  const s = Core.baseSettings(state.params, state.base);
+  return stored ? { cols: s.cols, rows: s.rows, floor: s.floor, depthFrac: s.depthFrac, clearance: s.clearance, half: s.halfMode } : s;
+}
+function renderBase(force) {
+  const p = state.params, g = Core.baseGeometry(p, state.base), st = g.settings, S = p.pitch;
+  const set = (id, v) => { if (force || document.activeElement !== $(id)) $(id).value = v; };
+  set('#baseCols', st.cols); set('#baseRows', st.rows); set('#baseFloor', +st.floor.toFixed(2)); set('#baseClear', +st.clearance.toFixed(2));
+  const r = $('#baseDepth'), maxK = Math.floor(1 / st.step + 1e-9);
+  r.max = maxK;
+  if (document.activeElement !== r) r.value = st.depthSteps;
+  $('#baseDepthVal').textContent = `${mm(g.depth)} mm · ${frac(st.depthFrac)} pitch`;
+  $('#baseSizeMm').textContent = `= ${mm(g.W)} × ${mm(g.L)} mm`;
+  $('#baseGrooveW').textContent = `→ grooves ${mm(g.grooveW)} mm wide`;
+  $('#baseHalf').value = String(st.halfMode);
+  $('#baseHalf').options[0].textContent = `Match the cards (${p.halfSlots ? 'every half step' : 'one per cell'})`;
+  // preview: top view (grooves darker) and a section through a row of islands, to the same scale
+  const pad = 4, gap = 8, secH = g.H, W = g.W, L = g.L, yS = S * 0.25;
+  const strips = g.grooves.x.map(x => `<rect class="groove" x="${(x - g.grooveW / 2).toFixed(3)}" y="0" width="${g.grooveW.toFixed(3)}" height="${L.toFixed(3)}"/>`).join('') +
+    g.grooves.y.map(y => `<rect class="groove" x="0" y="${(L - y - g.grooveW / 2).toFixed(3)}" width="${W.toFixed(3)}" height="${g.grooveW.toFixed(3)}"/>`).join('');
+  const sec = [[0, 0], [0, -g.H]];
+  for (const x of g.grooves.x) sec.push([x - g.grooveW / 2, -g.H], [x - g.grooveW / 2, -st.floor], [x + g.grooveW / 2, -st.floor], [x + g.grooveW / 2, -g.H]);
+  sec.push([W, -g.H], [W, 0]);
+  const y0 = L + gap + secH;
+  $('#basePreview').innerHTML = `<svg viewBox="${-pad} ${-pad} ${W + 2 * pad} ${y0 + 2 * pad}" aria-label="Base preview: top view and section">
+    <rect class="plate" x="0" y="0" width="${W.toFixed(3)}" height="${L.toFixed(3)}"/>${strips}
+    <polygon class="sect" points="${sec.map(([x, y]) => `${x.toFixed(3)},${(y0 + y).toFixed(3)}`).join(' ')}"/>
+  </svg>`;
+  const warn = g.issues.map(([k, m]) => `<div class="${k === 'error' ? 'bad' : 'warn'}">${m}</div>`).join('');
+  $('#baseStats').innerHTML = `${mm(g.W)} × ${mm(g.L)} × ${mm(g.H)} mm (${inch(g.W)}″ × ${inch(g.L)}″) · ${g.grooves.x.length} × ${g.grooves.y.length} grooves${g.half ? ' every half step' : ''}, ${mm(g.grooveW)} × ${mm(g.depth)} mm, on a ${mm(st.floor)} mm floor · ${g.tris.length} triangles${warn}`;
+}
+function renderLayoutInputs() {
+  const L = state.layout;
+  $('#laySetup').value = L.setup;
+  const set = (id, v) => { if (document.activeElement !== $(id)) $(id).value = v; };
+  set('#layBedW', L.bedW); set('#layBedH', L.bedH); set('#laySheetW', L.sheetW); set('#laySheetH', L.sheetH);
+  set('#laySheetM', L.sheetMargin); set('#layBedM', L.bedMargin); set('#layGap', L.gap); set('#layCount', L.count || '');
+  set('#layBacks', L.backs || '');
+  $('#layBacks').disabled = !ART;
+  $('#artName').textContent = ART ? ART.name : 'none loaded';
+  const fit = ART && Core.artFit(state.params, ART, null, layoutOpts().artOpts);
+  $('#artFill').checked = !!L.artFill;
+  if (document.activeElement !== $('#artCentre')) $('#artCentre').value = L.artCentre;
+  $('#artCentreVal').textContent = ART && ART.centreCount ? `${(+L.artCentre).toFixed(2)}× · ${ART.centreCount} shapes in the middle` : 'none found in this art';
+  $('#artCentre').disabled = !ART || !ART.centreCount;
+  $('#layBacksNote').textContent = !ART ? 'load the art first' : !fit ? 'no room on this card'
+    : `of the cards · art ${mm(fit.w)} × ${mm(fit.h)} mm on each, ${mm(fit.border)} mm border${fit.stretch > 1.005 ? `, middle stretched ×${fit.stretch.toFixed(2)}` : ''}`;
+  $('#layGap').disabled = L.shared;
+  document.querySelectorAll('#layMode button').forEach(b => b.classList.toggle('on', (b.dataset.v === 'shared') === L.shared));
+  $('#layModeNote').textContent = L.shared
+    ? 'Neighbouring cards share one cut line: more cards per sheet and less cutting. Facing slots leave small scraps that drop out.'
+    : 'Every card is cut on its own with a gap between cards: simplest and no loose scraps.';
+}
+let layoutTimer = null;
+function scheduleLayout() { clearTimeout(layoutTimer); layoutTimer = setTimeout(renderLayout, 120); }
+function renderLayout() {
+  clearTimeout(layoutTimer);
+  const p = state.params, L = currentLayout(), I = Core.INCH, ok = G.D.valid && G.pieces === 1;
+  // preview: the sheet, the part outside the print area, the usable area, and the cards
+  const sw = L.sheetW || state.layout.sheetW * I, sh = L.sheetH || state.layout.sheetH * I, m = state.layout.sheetMargin * I;
+  const outW = Math.max(0, sw - state.layout.bedW * I), outH = Math.max(0, sh - state.layout.bedH * I);
+  const cuts = L.count ? Core.layoutCuts(L, p) : { polys: [], holes: [], length: 0, holeLength: 0 };
+  const pg = pts => `<polygon points="${pts.map(q => `${(q[0] + m).toFixed(2)},${(q[1] + m).toFixed(2)}`).join(' ')}"/>`;
+  const hp = rings => `<path d="${rings.map(pts => `M${pts.map(q => `${(q[0] + m).toFixed(2)},${(q[1] + m).toFixed(2)}`).join('L')}Z`).join('')}"/>`;
+  const polys = cuts.polys.map(pg).join(''), holes = cuts.holes.map(hp).join('');
+  const lp = list => list.map(pts => `M${pts.map(q => `${(q[0] + m).toFixed(2)},${(q[1] + m).toFixed(2)}`).join('L')}`).join('');
+  const backs = (cuts.backs || []).map(b => `<path class="score" d="${lp(b.score)}"/>${b.cut.length ? `<path d="${lp(b.cut)}"/>` : ''}`).join('');
+  const pad = 4;
+  $('#layPreview').innerHTML = `<svg viewBox="${-pad} ${-pad} ${sw + 2 * pad} ${sh + 2 * pad}" aria-label="Sheet layout preview">
+    <defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#e3e6ea"/><line x1="0" y1="0" x2="0" y2="6" stroke="#c9ced5" stroke-width="2.5"/></pattern></defs>
+    <rect x="0" y="0" width="${sw}" height="${sh}" fill="#f9fcfe" stroke="#9aa6b3" stroke-width="0.8"/>
+    ${outH ? `<rect x="0" y="${sh - outH}" width="${sw}" height="${outH}" fill="url(#hatch)"/>` : ''}
+    ${outW ? `<rect x="${sw - outW}" y="0" width="${outW}" height="${sh}" fill="url(#hatch)"/>` : ''}
+    ${L.W ? `<rect x="${m}" y="${m}" width="${L.W}" height="${L.H}" fill="none" stroke="#ff7a00" stroke-width="0.6" stroke-dasharray="4 3"/>` : ''}
+    <g class="cards" fill="#cfe6f2" stroke="#d6261c" stroke-width="0.5">${polys}</g>
+    <g class="holes">${holes}</g>
+    <g class="backs">${backs}</g>
+    ${outH ? `<text x="${sw / 2}" y="${sh - outH / 2 + 3}" text-anchor="middle" font-size="9" fill="#6b7684">outside the print area</text>` : ''}
+  </svg>`;
+  const pct = (L.utilization * 100).toFixed(1);
+  $('#layStats').innerHTML = !ok
+    ? '<span class="bad">This design can\u2019t be cut as it is (see Design check).</span>'
+    : L.count
+      ? `<b>${L.count} cards</b>${L.count < L.max ? ` of the ${L.max} that fit` : ' per sheet'} · <b>${pct}%</b> of the sheet becomes cards<br>` +
+        `${((cuts.length + cuts.holeLength) / 1000).toFixed(2)} m of cutting${cuts.holes.length ? ` (incl. ${cuts.holes.length} symbols, blue)` : ''}${L.backs ? ` · <b>${L.backs} card backs</b>, ${(cuts.scoreLength / 1000).toFixed(2)} m of scoring (black)` : ''} · artwork ${(L.W / I).toFixed(2)} × ${(L.H / I).toFixed(2)} in (orange) · card ${mm(G.D.Wcut)} × ${mm(G.D.Hcut)} mm`
+      : '<span class="bad">No cards fit in the usable area.</span>';
+  $('#btnSheet').disabled = !ok || !L.count;
+  // card sizes that use the sheet best, for the current design
+  const minP = Number.isFinite(G.D.minPitch) ? Math.max(8, Math.ceil(G.D.minPitch * 20) / 20) : 12;
+  const fr = Core.bestPitches(p, { ...layoutOpts(), count: 0 }, { min: Math.min(minP, 40), max: 40 });
+  const top = fr.slice().sort((a, b) => b.utilization - a.utilization).slice(0, 6);
+  const most = fr.reduce((m, e) => (!m || e.count > m.count ? e : m), null); // always offer the most cards per sheet
+  if (most && !top.includes(most)) top.push(most);
+  top.sort((a, b) => b.count - a.count);
+  const curCount = L.max;
+  $('#layBest').innerHTML = `<tr><th>Cards</th><th>Pitch</th><th>Card size</th><th>Sheet used</th><th></th></tr>` + top.map(e => {
+    const Dp = Core.derive({ ...p, pitch: e.pitch }), w = Dp.Wcut / I, h = Dp.Hcut / I;
+    const cur = Math.abs(e.pitch - p.pitch) < 1e-9;
+    return `<tr class="${cur ? 'cur' : ''}"><td><b>${e.count}</b></td><td>${e.pitch.toFixed(2)} mm</td><td>${w.toFixed(2)} × ${h.toFixed(2)}″</td><td>${(e.utilization * 100).toFixed(1)}%</td>` +
+      `<td>${cur ? '<span class="muted">current</span>' : `<button data-pitch="${e.pitch}">Use</button>`}</td></tr>`;
+  }).join('') + (fr.length ? '' : '<tr><td colspan="5" class="muted">No pitch between the corner-strength minimum and 40 mm fits a card.</td></tr>');
+  $('#layBest').querySelectorAll('button[data-pitch]').forEach(b => { b.onclick = () => setParam('pitch', +b.dataset.pitch); });
+  $('#layBest').dataset.current = curCount;
+}
+
+function runTests() {
+  const out = $('#testOut');
+  out.innerHTML = '<div class="muted">Running…</div>';
+  setTimeout(() => {
+    const t0 = performance.now();
+    const res = Tests.designTests(Core, state.params);
+    const ms = Math.round(performance.now() - t0);
+    const n = s => res.filter(r => r.status === s).length;
+    const ic = { pass: '<b class="ok">✓</b>', warn: '<b class="warn">!</b>', fail: '<b class="bad">✗</b>' };
+    out.innerHTML = `<div class="sum ${n('fail') ? 'bad' : n('warn') ? 'warn' : 'ok'}">${n('pass')} passed · ${n('warn')} warnings · ${n('fail')} failed <span class="muted" style="font-weight:400">(${ms} ms)</span></div>
+      <ul>${res.map(r => `<li>${ic[r.status]}<div>${r.name}<span>${r.detail}</span></div></li>`).join('')}</ul>`;
+  }, 30);
+}
+
+function describe(card) {
+  const n = Core.normalAxis(card.R), u = Core.axisOf(Core.column(card.R, 0));
+  if (n === 2) return 'lying flat';
+  return `standing, ${u === 2 ? 'portrait' : 'landscape'}, faces ${'XYZ'[n]}`;
+}
+function renderSelection() {
+  const card = selectedCard();
+  $('#selEmpty').hidden = !!card;
+  $('#selBody').hidden = !card;
+  $('#selCount').textContent = state.cards.length ? `${plural(state.cards.length, 'card')} in build` : '';
+  if (!card) return;
+  const idx = state.cards.indexOf(card), p = state.params;
+  const dot = $('#selDot');
+  dot.style.background = card.color === 'clear' ? 'linear-gradient(135deg,#f7fcff,#bfe0ef)' : COLOR[card.color].hex;
+  $('#selTitle').textContent = `Card ${card.id}`;
+  $('#selDesc').textContent = `${COLOR[card.color].name.toLowerCase()} · ${describe(card)}`;
+  const a = Core.anchorOf(card, p), n = Core.normalAxis(card.R);
+  $('#selPos').innerHTML = a.map((v, i) => `<span class="ax-${AXES[i]}">${AXES[i]}</span> ${sl(v)}${i === n ? '<sup title="sheet mid-plane">⟂</sup>' : ''}`).join('&nbsp;&nbsp;') +
+    `<span class="muted"> slots</span>`;
+  const lines = [];
+  const js = analysis.joints.filter(j => j.a === idx || j.b === idx);
+  const seated = js.filter(j => j.seated);
+  const other = j => state.cards[j.a === idx ? j.b : j.a].id;
+  if (seated.length) lines.push(`<span class="ok">✓ Seated in ${plural(seated.length, 'joint')} (with card ${seated.map(other).join(', ')})</span>`);
+  const partial = js.filter(j => !j.seated);
+  if (partial.length) lines.push(`<span class="warn">! Partly in ${plural(partial.length, 'slot')}. Press G to drop it home</span>`);
+  const hits = analysis.collisions.filter(c => c.a === idx || c.b === idx);
+  if (hits.length) lines.push(`<span class="bad">✗ Overlaps card ${hits.map(c => state.cards[c.a === idx ? c.b : c.a].id).join(', ')}. No slot lines up there</span>`);
+  if (floatingSet.has(idx)) lines.push('<span class="warn">! Floating. Press G to drop it</span>');
+  else if (!js.length && !hits.length) lines.push(analysis.grounded[idx] ? '<span class="muted">Standing on the ground</span>' : '<span class="muted">Resting on another card’s edge</span>');
+  $('#selState').innerHTML = lines.join('');
+}
+
+function renderStatus() {
+  const a = analysis, n = state.cards.length;
+  const seated = a.joints.filter(j => j.seated).length, partial = a.joints.length - seated;
+  const chip = (color, text, cls, attr) => `<span class="chip ${cls || ''}" ${attr || ''}><i style="background:${color}"></i>${text}</span>`;
+  let html = chip('#17202b', plural(n, 'card'));
+  html += chip('#10b860', plural(seated, 'seated joint'));
+  if (partial) html += chip('#ff9f00', `${partial} partly in`);
+  html += a.collisions.length
+    ? chip('#e0201a', plural(a.collisions.length, 'collision'), 'clickable', 'data-jump="hit"')
+    : chip('#10b860', 'no collisions');
+  if (a.floating.length) html += chip('#f29a00', `${a.floating.length} floating`, 'clickable', 'data-jump="float"');
+  $('#status').innerHTML = html;
+  $('#status').querySelectorAll('[data-jump]').forEach(el => {
+    el.onclick = () => {
+      const i = el.dataset.jump === 'hit' ? a.collisions[0].a : a.floating[0];
+      if (state.cards[i]) select(state.cards[i].id);
+    };
+  });
+}
+
+// ------------------------------------------------------------------ self-test hook (index.html?selftest)
+function runSelfTest() {
+  const log = [];
+  const check = (name, ok, info) => log.push({ name, ok: !!ok, info: info || '' });
+  const A = () => analysis;
+  const seatedCount = () => A().joints.filter(j => j.seated).length;
+  state.autoSettle = true;
+  setParams({ ...Core.DEFAULTS }, 'st');
+  loadExample('joint');
+  check('example joint: 2 cards, 1 seated, 0 collisions', state.cards.length === 2 && seatedCount() === 1 && !A().collisions.length);
+  select(2);
+  moveBy(0, 0.5);
+  check('half-slot sideways shift collides', A().collisions.length === 1);
+  undo();
+  check('undo restores the seated joint', seatedCount() === 1 && !A().collisions.length);
+  moveBy(2, 1);
+  check('lifting a slot leaves it floating', A().floating.length === 1 && seatedCount() === 0);
+  dropSelected();
+  check('drop re-seats it', seatedCount() === 1 && Math.abs(Core.anchorOf(selectedCard(), state.params)[2] - 1.5) < 1e-9);
+  const before = JSON.stringify(selectedCard());
+  for (let k = 0; k < 4; k++) rotateSelected('z', 1);
+  check('4 × rotate Z returns home', JSON.stringify(selectedCard()) === before);
+  select(1);
+  addCard();
+  dropSelected();
+  check('Add over card 1 + drop seats a crossing card', state.cards.length === 3 && seatedCount() === 2 && !A().collisions.length);
+  setParam('thickness', 5);
+  check('5 mm sheet: still seated, no collisions', seatedCount() === 2 && !A().collisions.length);
+  setParam('depthFrac', 1 / 3);
+  check('⅓-depth slots: cards sink to new seats', seatedCount() === 2 && !A().collisions.length &&
+    Math.abs(Core.anchorOf(state.cards[1], state.params)[2] - 4 / 3) < 1e-9);
+  setParams({ ...Core.DEFAULTS }, 'st2');
+  loadExample('shelves');
+  check('shelf tower: 3-axis corners fit with trimmed edges', !A().collisions.length && A().joints.every(j => j.seated));
+  $('#edgeInset').click();
+  check('trim off: the 10 shelf corners show as overlaps, nothing moves', !state.params.edgeInset && A().collisions.length === 10,
+    `${A().collisions.length} collisions`);
+  $('#edgeInset').click();
+  check('trim back on: all 44 joints seated, no overlaps', state.params.edgeInset === 1 && !A().collisions.length &&
+    A().joints.length === 44 && A().joints.every(j => j.seated));
+  loadExample('dense');
+  check('dense crate without half-step slots: overlaps', A().collisions.length > 0, `${A().collisions.length} collisions`);
+  $('#halfSlots').click();
+  check('tick half-step slots: dense crate fits, 25 seated', state.params.halfSlots === 1 && !A().collisions.length && A().joints.length === 25 && A().joints.every(j => j.seated));
+  check('half-step slots: 16 slots per card', G.slots.length === 16);
+  for (const ex of ['cabin', 'tall', 'crate', 'bridge', 'shelves']) {
+    loadExample(ex);
+    if (A().collisions.length || !A().joints.every(j => j.seated)) check(`half-step slots: ${ex} still builds`, false);
+  }
+  $('#halfSlots').click();
+  check('untick: back to one slot per cell', state.params.halfSlots === 0 && G.slots.length === 10);
+  // 3D-printed base
+  Object.assign(state.base, { cols: 4, rows: 3, floor: 2, depthFrac: 0.5, clearance: 0.3, half: -1 }); renderBase(true);
+  const bg = Core.baseGeometry(state.params, state.base);
+  $('#baseHalf').value = '1'; $('#baseHalf').dispatchEvent(new Event('change'));
+  check('base: half-step grooves, 7 × 5 on a 4 × 3 base', Core.baseGeometry(state.params, state.base).grooves.x.length === 7 && document.querySelectorAll('#basePreview .groove').length === 12);
+  $('#baseHalf').value = '-1'; $('#baseHalf').dispatchEvent(new Event('change'));
+  check('base: size in grid cells, grooves on the card planes, preview drawn', Math.abs(bg.W - 4 * state.params.pitch) < 1e-9 &&
+    document.querySelectorAll('#basePreview .groove').length === 7 && $('#baseSizeMm').textContent.includes(mm(bg.W)));
+  $('#baseDepth').value = 1; $('#baseDepth').dispatchEvent(new Event('input'));
+  check('base: groove depth slider snaps to the seat grid', Math.abs(Core.baseSettings(state.params, state.base).depthFrac - Core.gridFor(state.params.depthFrac).step) < 1e-9);
+  check('base: STL is binary with one record per triangle', Core.baseSTL(state.params, state.base).byteLength === 84 + 50 * Core.baseGeometry(state.params, state.base).tris.length);
+  Object.assign(state.base, { cols: 6, rows: 6, floor: 3, depthFrac: 0.5, clearance: 0.3, half: -1 }); renderBase(true);
+  const roundPts = G.centeredPts.length, joints0 = A().joints.filter(j => j.seated).length;
+  check('rounded corners on by default: arcs in the 3D card and the profile', state.params.roundCorners === 1 && G.D.radius > 0 &&
+    roundPts > G.prof.pts.length && $('#cornerRadiusVal').textContent.includes('mm'));
+  $('#roundCorners').click();
+  check('untick rounded corners: square card, joints unchanged', state.params.roundCorners === 0 && G.D.radius === 0 &&
+    G.centeredPts.length === G.prof.pts.length && A().joints.filter(j => j.seated).length === joints0);
+  $('#roundCorners').click();
+  check('tick again: corners rounded', state.params.roundCorners === 1 && G.centeredPts.length === roundPts);
+  for (const ex of ['cabin', 'tall', 'crate', 'bridge']) {
+    loadExample(ex);
+    check(`example ${ex}: no collisions, all seated, none floating`, !A().collisions.length && A().joints.every(j => j.seated) && !A().floating.length,
+      `${state.cards.length} cards, ${seatedCount()} joints`);
+  }
+  const svg = Core.exportSVG(state.params, { copies: 4 });
+  check('SVG export has 4 card outlines', (svg.match(/<polygon/g) || []).length === 4);
+  // card symbols
+  setParams({ ...Core.DEFAULTS, symbols: Core.DEFAULTS.symbols }, 'stSym');
+  loadExample('cabin');
+  const holeTris = g => g.geom.index ? g.geom.index.count : g.geom.attributes.position.count;
+  const plainTris = holeTris(geomFor(''));
+  check('symbols on by default: every card has its symbol hole in 3D',
+    [...views.values()].every(v => v.symbol && Core.SYMBOL_KINDS.includes(v.symbol) && holeTris(geomFor(v.symbol)) > plainTris));
+  $('#symOn').click();
+  check('symbols off: plain cards, no holes in the cut file', !state.params.symbols.on && [...views.values()].every(v => v.symbol === '') &&
+    !Core.layoutSVG(state.params, currentLayout()).includes('symbol-cutouts'));
+  $('#symOn').click();
+  for (const k of Core.SYMBOL_KINDS.filter(k => k !== 'heart' && k !== 'diamond')) document.querySelector(`#symKinds button[data-kind=${k}]`).click();
+  let kinds = new Set(currentLayout().placements.map(pl => pl.symbol));
+  check('pick heart + diamond: only those two in the cut file', kinds.size === 2 && kinds.has('heart') && kinds.has('diamond'), [...kinds].join(', '));
+  $('#symMode button[data-v=even]').click();
+  const tally = currentLayout().placements.reduce((m, pl) => (m[pl.symbol] = (m[pl.symbol] || 0) + 1, m), {});
+  check('even mix: equal numbers of each', Math.abs(tally.heart - tally.diamond) <= 1, JSON.stringify(tally));
+  document.querySelector('#symKinds button[data-kind=diamond]').click();
+  kinds = new Set(currentLayout().placements.map(pl => pl.symbol));
+  check('just the heart: every card the same', kinds.size === 1 && kinds.has('heart'));
+  document.querySelector('#symKinds button[data-kind=heart]').click();
+  check('the last symbol can\u2019t be switched off', state.params.symbols.kinds.join() === 'heart');
+  const blueCount = (Core.layoutSVG(state.params, currentLayout()).match(/<path d="M[^"]*Z"/g) || []).length;
+  check('cut file: one blue symbol hole per card', blueCount === currentLayout().count, `${blueCount} holes`);
+  check('portrait symbols on by default', state.params.symbols.vertical === 1 && G.holes.heart.vertical && G.holes.heart.w === G.holes.heart.symH);
+  $('#symVertical').click();
+  check('portrait off: symbols upright on a landscape card', state.params.symbols.vertical === 0 && G.holes.heart.w === G.holes.heart.symW &&
+    $('#profile').innerHTML.includes('class="hole"'));
+  $('#symVertical').click();
+  const seed0 = state.params.symbols.seed;
+  for (const k of Core.SYMBOL_KINDS.filter(k => k !== 'heart')) document.querySelector(`#symKinds button[data-kind=${k}]`).click();
+  $('#symMode button[data-v=random]').click();
+  const dealt = currentLayout().placements.map(pl => pl.symbol).join();
+  $('#symShuffle').click();
+  check('Shuffle deals a new random mix', state.params.symbols.seed !== seed0 && currentLayout().placements.map(pl => pl.symbol).join() !== dealt);
+  // laser sheet layout
+  setParams({ ...Core.DEFAULTS, thickness: 3.175 }, 'st3');
+  Object.assign(state.layout, { setup: 'gf', bedW: 19.5, bedH: 11, sheetW: 12, sheetH: 12, sheetMargin: 0.125, bedMargin: 0.05, shared: false, gap: 2, count: 0, backs: 0, artFill: true, artCentre: Core.ART_DEFAULTS.centre });
+  renderLayoutInputs(); renderLayout();
+  let Lay = currentLayout();
+  check('Glowforge + 12×12 in sheet: usable area 11.75 × 10.9 in', Math.abs(Lay.W / 25.4 - 11.75) < 1e-9 && Math.abs(Lay.H / 25.4 - 10.9) < 1e-9);
+  const sep = Lay.max;
+  $('#layMode button[data-v=shared]').click();
+  Lay = currentLayout();
+  check('shared cut lines fit at least as many cards', state.layout.shared && Lay.max >= sep, `${sep} separate → ${Lay.max} shared`);
+  check('preview draws every card and its symbol', document.querySelectorAll('#layPreview .cards polygon').length === Lay.count &&
+    document.querySelectorAll('#layPreview .holes path').length === Lay.count);
+  const useBtn = document.querySelector('#layBest button[data-pitch]');
+  const wantCards = +useBtn.closest('tr').cells[0].textContent, wantPitch = +useBtn.dataset.pitch;
+  useBtn.click();
+  Lay = currentLayout();
+  check('"Use" sets that pitch, and the sheet then holds that many cards', state.params.pitch === wantPitch && Lay.max === wantCards, `${wantPitch} mm → ${Lay.max} cards`);
+  check('sheet file: continuous cut paths', (Core.layoutSVG(state.params, Lay).match(/<path d="M/g) || []).length > 0);
+  state.layout.count = 10;
+  check('a card count limits the sheet', currentLayout().count === 10);
+  // card backs, with a small stand-in art (black frame scored, blue dot cut, red outline ignored)
+  const keptArt = ART;
+  ART = Core.parseArtSVG('<svg viewBox="0 0 60 90"><rect x="0" y="0" width="60" height="90" stroke="#f00" fill="none"/><g transform="translate(5 5)"><rect width="50" height="80" rx="4" stroke="#000" fill="none"/><circle cx="25" cy="40" r="6" style="stroke:#0000ff;fill:none"/></g></svg>', 'test.svg');
+  $('#layBacks').value = '3'; $('#layBacks').dispatchEvent(new Event('change'));
+  const svgB = Core.layoutSVG(state.params, currentLayout());
+  check('card backs: 3 of 10 get the art and no symbol', currentLayout().backs === 3 && currentLayout().placements.filter(pl => pl.symbol).length === 7 &&
+    document.querySelectorAll('#layPreview .backs path.score').length === 3);
+  const fitOn = Core.artFit(state.params, ART, null, layoutOpts().artOpts);
+  $('#artFill').click();
+  const fitOff = Core.artFit(state.params, ART, null, layoutOpts().artOpts);
+  check('card backs: stretch to fill on by default, even border; off keeps the art in proportion', fitOn.stretch > 1 && fitOff.stretch === 1 && state.layout.artFill === false);
+  $('#artFill').click();
+  check('card backs: black scored, blue cut-outs in the sheet file', /id="card-back-score"[^>]*stroke="#000000"/.test(svgB) && /id="card-back-cutouts"[^>]*stroke="#0000ff"/.test(svgB));
+  $('#layBacks').value = ''; $('#layBacks').dispatchEvent(new Event('change'));
+  ART = keptArt;
+  state.layout.count = 0;
+  $('#layMode button[data-v=separate]').click();
+  const res = Tests.designTests(Core, state.params);
+  check('in-browser design tests', res.every(r => r.status === 'pass'), res.filter(r => r.status !== 'pass').map(r => r.name).join('; '));
+  const pre = document.createElement('pre');
+  pre.id = 'selftest';
+  pre.textContent = JSON.stringify({ passed: log.every(l => l.ok), log });
+  document.body.appendChild(pre);
+}
+
+// ------------------------------------------------------------------ boot
+const restored = loadStored();
+G = Core.buildGeometry(state.params);
+if (!restored || new URLSearchParams(location.search).has('demo')) {
+  state.cards = Core.buildExample('cabin', state.params);
+}
+rebuildCardGeometry();
+rebuildGrid();
+buildPanel();
+renderSwatches();
+renderParams();
+renderDesign();
+pushHistory('init');
+refresh();
+resize();
+frameAll();
+new ResizeObserver(resize).observe(viewport);
+renderer.setAnimationLoop(() => { controls.update(); updateGizmo(); renderer.render(scene, camera); });
+$('#boot').remove();
+document.body.dataset.ready = '1';
+loadArt().then(() => { renderLayoutInputs(); renderLayout(); });
+
+// Read-only handle for the browser console and automated UI tests.
+window.slotCards = {
+  get params() { return { ...state.params }; },
+  get cards() { return JSON.parse(JSON.stringify(state.cards)); },
+  get selected() { return state.selected; },
+  get summary() {
+    const a = analysis;
+    return { cards: state.cards.length, joints: a.joints.length, seated: a.joints.filter(j => j.seated).length, collisions: a.collisions.length, floating: a.floating.length };
+  },
+  gizmoPoint(name) { // viewport pixel of a gizmo handle ('move+x', 'rot-z', 'arc-y', 'origin')
+    updateGizmo();
+    if (!gizmo.visible) return null;
+    const r = renderer.domElement.getBoundingClientRect();
+    const w = name === 'origin' ? gizmo.position.clone() : handles.find(h => h.name === name).mark.getWorldPosition(new THREE.Vector3());
+    const p = w.project(camera);
+    return { x: r.left + ((p.x + 1) / 2) * r.width, y: r.top + ((1 - p.y) / 2) * r.height };
+  },
+  probe(x, y) { // what a click at this viewport pixel would grab
+    updateGizmo();
+    const g = pickGizmo({ clientX: x, clientY: y }), c = pick({ clientX: x, clientY: y });
+    return { gizmo: g ? g.name : null, card: c ? c.id : null };
+  },
+  cardPoint(id, u, v) { // viewport pixel of a point on a card, (u, v) slots from its centre in its own plane
+    const card = state.cards.find(c => c.id === id);
+    if (!card) return null;
+    const S = state.params.pitch, off = Core.apply(card.R, [u, v, 0]);
+    const p = new THREE.Vector3((card.c[0] + off[0]) * S, (card.c[1] + off[1]) * S, (card.c[2] + off[2]) * S).project(camera);
+    const r = renderer.domElement.getBoundingClientRect();
+    return { x: r.left + ((p.x + 1) / 2) * r.width, y: r.top + ((1 - p.y) / 2) * r.height };
+  },
+  screenPoint(id) { // viewport pixel of a card's centre
+    const v = views.get(id);
+    if (!v) return null;
+    const p = v.group.position.clone().project(camera), r = renderer.domElement.getBoundingClientRect();
+    return { x: r.left + ((p.x + 1) / 2) * r.width, y: r.top + ((1 - p.y) / 2) * r.height };
+  },
+};
+if (new URLSearchParams(location.search).has('selftest')) {
+  try { runSelfTest(); } catch (e) {
+    const pre = document.createElement('pre');
+    pre.id = 'selftest'; pre.textContent = JSON.stringify({ passed: false, error: String(e && e.stack || e) });
+    document.body.appendChild(pre);
+  }
+}
+</script>
+</body>
+</html>

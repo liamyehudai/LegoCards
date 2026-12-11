@@ -1,0 +1,20 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Editors / IDEs
+.vscode/
+.idea/
+*.swp
+*~
+
+# Node (the simulator tests run with plain node, but install artifacts may appear)
+node_modules/
+npm-debug.log*
+yarn-error.log*
+
+# Local scratch output
+*.tmp
+*.log
